@@ -14,6 +14,8 @@ const api = window.tasky || (IN_APP ? null : {
   setAutoStart: async (v) => v,
   quit: () => {},
   openData: () => {},
+  changeDataFolder: async () => ({ status: 'canceled' }),
+  onChangeFolderRequested: () => {},
 });
 
 const $ = (s) => document.querySelector(s);
@@ -81,7 +83,8 @@ function persist() {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => api.save(S), 250);
 }
-window.addEventListener('beforeunload', () => { clearTimeout(saveTimer); if (S && canSave) (api.saveSync || api.save)(S); });
+function flushSave() { clearTimeout(saveTimer); if (S && canSave) (api.saveSync || api.save)(S); }
+window.addEventListener('beforeunload', flushSave);
 
 const cat = (id) => S.categories.find((c) => c.id === id);
 const task = (id) => S.tasks.find((t) => t.id === id);
@@ -989,6 +992,7 @@ $('#btnMenu').onclick = async (e) => {
     { icon: '🚀', label: 'Start with Windows', checked: auto, onClick: async () => { const v = await api.setAutoStart(!auto); toast(v ? 'tasky will open when you start your laptop' : 'Won’t open at startup'); } },
     { sep: true },
     { icon: '🧹', label: 'Clear completed in this list', onClick: clearCompleted },
+    { icon: '🗂️', label: 'Change tasks folder…', onClick: changeTasksFolder },
     { icon: '📁', label: 'Open data & backups folder', onClick: () => api.openData() },
     { sep: true },
     { label: 'Quick add tips', header: true },
@@ -998,6 +1002,22 @@ $('#btnMenu').onclick = async (e) => {
     { icon: '👋', label: 'Quit tasky', danger: true, onClick: () => api.quit() },
   ]);
 };
+
+async function changeTasksFolder() {
+  flushSave();
+  const res = await api.changeDataFolder();
+  if (res.status === 'canceled' || res.status === 'error') return;
+  const folderName = res.dir.split(/[\\/]/).filter(Boolean).pop();
+  if (res.status === 'loaded') {
+    if (openId) await closeDetail();
+    adoptData(res.data);
+    renderAll();
+    toast(`📁 Loaded tasks from “${folderName}”`);
+  } else {
+    toast(`📁 Tasks are now saved in “${folderName}”`);
+  }
+}
+api.onChangeFolderRequested(changeTasksFolder);
 
 function clearCompleted() {
   const removed = S.tasks.filter((t) => t.catId === S.activeCat && t.done);
@@ -1019,6 +1039,23 @@ document.addEventListener('keydown', (e) => {
 });
 
 // ---------- boot ----------
+function adoptData(data) {
+  S = data;
+  if (!cat(S.activeCat)) S.activeCat = S.categories[0].id;
+  for (const t of S.tasks) {
+    if (!STATUS[t.status]) t.status = t.done ? 'done' : 'todo';
+    t.done = t.status === 'done';
+  }
+}
+
+function renderAll() {
+  renderGreeting();
+  renderFooter();
+  renderTabs();
+  renderList();
+  renderStats();
+}
+
 (async function init() {
   if (!api) return; // main process will reload the window once the bridge is ready
   let res = { status: 'error' };
@@ -1031,21 +1068,12 @@ document.addEventListener('keydown', (e) => {
     $('#tasks').innerHTML = `<li class="empty"><span class="big">🫣</span>Couldn't open your tasks.<br/>They're safe — restart tasky to try again.</li>`;
     return; // do NOT overwrite the file with anything
   }
-  S = res.status === 'ok' ? res.data : seed();
+  adoptData(res.status === 'ok' ? res.data : seed());
   canSave = true;
-  if (!cat(S.activeCat)) S.activeCat = S.categories[0].id;
-  for (const t of S.tasks) {
-    if (!STATUS[t.status]) t.status = t.done ? 'done' : 'todo';
-    t.done = t.status === 'done';
-  }
   // header mini counter
   $('.brand').insertAdjacentHTML('beforeend', '<span class="mini-count" id="miniCount"></span>');
   persist();
-  renderGreeting();
-  renderFooter();
-  renderTabs();
-  renderList();
-  renderStats();
+  renderAll();
   setPinUI(await api.getPin());
   setInterval(() => { renderGreeting(); renderFooter(); }, 60_000);
 })();

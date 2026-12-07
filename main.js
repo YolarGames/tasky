@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage, screen, globalShortcut, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage, screen, globalShortcut, shell, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
@@ -16,6 +16,8 @@ let fullHeight = 680;
 
 // ---------- persistence ----------
 const userFile = (name) => path.join(app.getPath('userData'), name);
+const dataDir = () => prefs.dataDir || app.getPath('userData');
+const dataFile = (name) => path.join(dataDir(), name);
 const DATA = 'tasky.json';
 const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
@@ -56,10 +58,16 @@ function writeJSON(name, data) {
   writeFileSafe(userFile(name), JSON.stringify(data, null, 2));
 }
 
-// Load tasks. Never pretends the file is missing when it merely failed to read.
 function loadData() {
-  const file = userFile(DATA);
-  const candidates = [file, file + '.tmp', userFile('tasky.bak.json')];
+  const res = loadDataFrom(dataDir());
+  if (res.status === 'ok') backupOnce(res.data);
+  return res;
+}
+
+// Load tasks. Never pretends the file is missing when it merely failed to read.
+function loadDataFrom(dir) {
+  const file = path.join(dir, DATA);
+  const candidates = [file, file + '.tmp', path.join(dir, 'tasky.bak.json')];
   if (!candidates.some((f) => fs.existsSync(f))) { log('load: no data yet (first run)'); return { status: 'empty' }; }
   for (const f of candidates) {
     if (!fs.existsSync(f)) continue;
@@ -67,7 +75,6 @@ function loadData() {
       const data = retry(() => JSON.parse(fs.readFileSync(f, 'utf8')), 'read ' + path.basename(f), 6);
       if (data && Array.isArray(data.categories) && Array.isArray(data.tasks)) {
         if (f !== file) log('load: recovered from', path.basename(f));
-        backupOnce(data);
         return { status: 'ok', data };
       }
     } catch { /* try the next candidate */ }
@@ -83,8 +90,8 @@ function backupOnce(data) {
   backedUp = true;
   try {
     const text = JSON.stringify(data, null, 2);
-    writeFileSafe(userFile('tasky.bak.json'), text);
-    const dir = userFile('backups');
+    writeFileSafe(dataFile('tasky.bak.json'), text);
+    const dir = dataFile('backups');
     fs.mkdirSync(dir, { recursive: true });
     const day = new Date().toISOString().slice(0, 10);
     fs.writeFileSync(path.join(dir, `tasky-${day}.json`), text);
@@ -97,7 +104,7 @@ let lastData = null;
 function saveData(data) {
   if (!data || !Array.isArray(data.categories) || !Array.isArray(data.tasks)) { log('save: rejected invalid data'); return false; }
   lastData = data;
-  try { writeJSON(DATA, data); return true; } catch { return false; }
+  try { writeFileSafe(dataFile(DATA), JSON.stringify(data, null, 2)); return true; } catch { return false; }
 }
 
 let prefs = readJSON('window.json', {});
@@ -220,10 +227,36 @@ function buildTrayMenu() {
     { type: 'separator' },
     { label: 'Start with Windows', type: 'checkbox', checked: getAutoStart(), click: (m) => setAutoStart(m.checked) },
     { label: 'Always on top', type: 'checkbox', checked: !!prefs.pinned, click: (m) => setPinned(m.checked) },
+    { label: 'Change tasks folder…', click: () => { win.show(); win.focus(); win.webContents.send('data:change-folder-requested'); } },
     { label: 'Reset position', click: resetPosition },
     { type: 'separator' },
     { label: 'Quit', click: () => { app.isQuitting = true; app.quit(); } },
   ]));
+}
+
+async function changeDataFolder() {
+  const pick = await dialog.showOpenDialog(win, { title: 'Choose tasks folder', defaultPath: dataDir(), properties: ['openDirectory', 'createDirectory'] });
+  if (pick.canceled) return { status: 'canceled' };
+  const dir = pick.filePaths[0];
+  const found = loadDataFrom(dir);
+  if (found.status === 'error') {
+    await dialog.showMessageBox(win, { type: 'error', title: 'tasky', message: 'Couldn’t read the tasks in that folder.', detail: `${path.join(dir, DATA)} is damaged or isn’t a tasky file.\n\nYour tasks are still saved in ${dataDir()}` });
+    return { status: 'error' };
+  }
+  if (found.status === 'empty') {
+    if (!lastData) throw new Error('no tasks loaded to copy into ' + dir);
+    try { writeFileSafe(path.join(dir, DATA), JSON.stringify(lastData, null, 2)); } catch (err) {
+      await dialog.showMessageBox(win, { type: 'error', title: 'tasky', message: 'Couldn’t save tasks in that folder.', detail: `${err.message}\n\nYour tasks are still saved in ${dataDir()}` });
+      return { status: 'error' };
+    }
+  }
+  prefs.dataDir = dir;
+  savePrefs();
+  log('data folder:', dir, found.status === 'ok' ? '(loaded existing tasks)' : '(copied current tasks)');
+  if (found.status === 'ok') lastData = found.data;
+  backedUp = false;
+  backupOnce(lastData);
+  return found.status === 'ok' ? { status: 'loaded', dir, data: found.data } : { status: 'copied', dir };
 }
 
 function setPinned(on) {
@@ -247,7 +280,8 @@ function resetPosition() {
 ipcMain.handle('data:load', () => loadData());
 ipcMain.on('data:save', (_e, data) => saveData(data));
 ipcMain.on('data:save-sync', (e, data) => { e.returnValue = saveData(data); });
-ipcMain.on('app:open-data', () => shell.openPath(app.getPath('userData')));
+ipcMain.handle('data:change-folder', () => changeDataFolder());
+ipcMain.on('app:open-data', () => shell.openPath(dataDir()));
 
 ipcMain.handle('win:expand-side', () => {
   const b = win.getBounds();

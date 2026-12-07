@@ -104,9 +104,10 @@ Currently Windows only (x64). macOS/Linux builds are welcome as a PR: the app is
 
 ## 🔒 Your data, your machine
 
-Everything is saved to `%APPDATA%\tasky\tasky.json` as you go (writes are debounced by 250 ms and flushed when the app quits or Windows signs out). Nothing leaves your machine.
+Everything is saved to `tasky.json` in your tasks folder as you go (writes are debounced by 250 ms and flushed when the app quits or Windows signs out). The tasks folder is `%APPDATA%\tasky\` unless you choose another one. Nothing leaves your machine.
 
-- A rolling backup (`tasky.bak.json`) is made every time the app starts, plus one dated backup per day for the last 7 days in `%APPDATA%\tasky\backups\`
+- A rolling backup (`tasky.bak.json`) is made every time the app starts, plus one dated backup per day for the last 7 days in the `backups\` folder next to it
+- **⋯** menu or tray → **Change tasks folder…** picks another folder. If it already has a `tasky.json`, tasky loads it; otherwise your current tasks are written there. The old file is left untouched.
 - **⋯** menu → **Open data & backups folder** takes you straight there
 - Uninstalling does **not** delete your tasks
 - If the data file exists but can't be read, tasky tries the temp file and the rolling backup, and if all fail it shows an error instead of overwriting your file with a fresh one
@@ -119,7 +120,7 @@ tasky is a standard three-part Electron app.
  ┌────────────────────────── main.js (main process) ──────────────────────────┐
  │  BrowserWindow (frameless, transparent)   Tray + menu   Alt+Shift+T hotkey │
  │  Window sizing: collapsed 400px / expanded 780px / mini 78px tall          │
- │  Persistence: tasky.json, window.json, backups/, tasky.log (userData)      │
+ │  Persistence: tasky.json, backups/ (tasks folder); window.json, tasky.log  │
  │  Auto-start: app.setLoginItemSettings   Single-instance lock               │
  └──────────────▲───────────────────────────────────────────────┬─────────────┘
                 │ ipcMain handlers (data:*, win:*, app:*)        │ 'pinned-changed'
@@ -209,14 +210,19 @@ Make it your own: the code is short and readable on purpose. Fork it, re-theme i
 
 ## ⚙️ Configuration
 
-There is no config file to edit; everything is set from the UI and stored in the app's data folder (`%APPDATA%\tasky\`):
+There is no config file to edit; everything is set from the UI. Tasks and backups are stored in the tasks folder (`%APPDATA%\tasky\` by default, changeable from the ⋯ menu or tray):
 
 | File | Contents |
 |---|---|
 | `tasky.json` | Your lists and tasks |
 | `tasky.bak.json` | Backup taken at each app start |
 | `backups/tasky-YYYY-MM-DD.json` | Daily backups, last 7 kept |
-| `window.json` | Widget position, pin state and auto-start preference |
+
+App settings always stay in the app's data folder (`%APPDATA%\tasky\`):
+
+| File | Contents |
+|---|---|
+| `window.json` | Widget position, pin state, auto-start preference and the chosen tasks folder |
 | `tasky.log` | Start-up and save diagnostics |
 
 Build settings live in the `build` section of `package.json` (app ID `com.tasky.widget`, NSIS one-click, per-user, app data kept on uninstall, installer name `tasky-Setup-${version}.exe`). Window sizes are constants at the top of `main.js` (`COLLAPSED_W`, `EXPANDED_W`, `MINI_H`, `MARGIN`).
