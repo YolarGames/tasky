@@ -1,8 +1,6 @@
 <div align="center">
 
-<img src=".github/assets/hero.png" width="680" alt="tasky — a free, self-hosted Notion-style task manager widget for Windows, showing a task list and an open task's details side by side" />
-
-# 🌱 tasky
+# tasky
 
 **A free, self-hosted, Notion-style task manager that lives as a cute little widget on your desktop.**
 No account. No subscription. No server. Just your tasks, on your machine.
@@ -22,7 +20,6 @@ It's a **free and open-source alternative** to paid task widgets and desktop sti
 ## Contents
 
 - [Features](#-features)
-- [Screenshots](#-screenshots)
 - [Install](#%EF%B8%8F-install)
 - [Using it](#%EF%B8%8F-using-it)
 - [Your data, your machine](#-your-data-your-machine)
@@ -69,10 +66,6 @@ It's a **free and open-source alternative** to paid task widgets and desktop sti
 **Your data stays yours**
 - Saved locally to a plain JSON file, with automatic backups
 - No account, no sign-up, no telemetry, no network access (the page's Content Security Policy only allows local resources)
-
-## 📸 Screenshots
-
-<img src=".github/assets/hero.png" width="680" alt="tasky task list with the detail panel open" />
 
 ## ⬇️ Install
 
@@ -189,12 +182,6 @@ Build your own installer:
 npm run dist        # → dist/tasky-Setup-x.x.x.exe  (electron-builder, NSIS, x64)
 ```
 
-Regenerate the app icon from the inline SVG in `build/make-icon.js`:
-
-```bash
-npm run icon        # writes build/icon.png (512×512)
-```
-
 Make it your own: the code is short and readable on purpose. Fork it, re-theme it (colours live in `src/styles.css`), add your own footer scenes (the `SCENES` array in `src/app.js`), or strip out anything you don't need.
 
 ### Tech stack
@@ -216,8 +203,6 @@ Make it your own: the code is short and readable on purpose. Fork it, re-theme i
 | `src/app.js` | All UI logic: state, rendering, sorting, quick-add parsing, menus, date/time pickers, footer scenes |
 | `src/styles.css` | Styles and animations |
 | `build/icon.png` | App, tray and installer icon |
-| `build/make-icon.js` | Renders `build/icon.png` from an inline SVG (`npm run icon`) |
-| `.github/assets/hero.png` | README screenshot |
 | `package.json` | Scripts, dev dependencies and electron-builder config |
 | `LICENSE` | GPL-3.0 licence text |
 | `NOTICE` | Copyright notice and the original Task Nest MIT notice |

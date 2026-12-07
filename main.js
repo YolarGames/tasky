@@ -121,36 +121,8 @@ function setAutoStart(on) {
   buildTrayMenu();
 }
 
-// ---------- icon (drawn in code so there are no binary assets) ----------
 function appIcon(size) {
-  const img = nativeImage.createFromPath(path.join(__dirname, 'build', 'icon.png'));
-  return img.isEmpty() ? makeIcon(size) : img.resize({ width: size, height: size, quality: 'best' });
-}
-
-function makeIcon(size = 32) {
-  const buf = Buffer.alloc(size * size * 4);
-  const c = size / 2;
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const i = (y * size + x) * 4;
-      const d = Math.hypot(x + 0.5 - c, y + 0.5 - c);
-      let r = 0, g = 0, b = 0, a = 0;
-      if (d < c - 0.5) { r = 0xF4; g = 0xF1; b = 0xE8; a = 255; } // cream disc
-      // two leaves: ellipses rotated ±40°
-      const leaf = (cx, cy, ang) => {
-        const dx = x + 0.5 - cx, dy = y + 0.5 - cy;
-        const rx = dx * Math.cos(ang) + dy * Math.sin(ang);
-        const ry = -dx * Math.sin(ang) + dy * Math.cos(ang);
-        return (rx * rx) / ((size * 0.2) ** 2) + (ry * ry) / ((size * 0.11) ** 2) < 1;
-      };
-      const stem = Math.abs(x + 0.5 - c) < size * 0.045 && y > size * 0.45 && y < size * 0.8;
-      if (leaf(c - size * 0.15, size * 0.42, 0.6) || leaf(c + size * 0.15, size * 0.38, -0.6) || stem) {
-        r = 0x5D; g = 0xA2; b = 0x71; a = 255;
-      }
-      buf[i] = b; buf[i + 1] = g; buf[i + 2] = r; buf[i + 3] = a; // BGRA
-    }
-  }
-  return nativeImage.createFromBitmap(buf, { width: size, height: size });
+  return nativeImage.createFromPath(path.join(__dirname, 'build', 'icon.png')).resize({ width: size, height: size, quality: 'best' });
 }
 
 // ---------- window ----------
