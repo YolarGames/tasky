@@ -1,21 +1,21 @@
 <div align="center">
 
-<img src=".github/assets/hero.png" width="680" alt="Task Nest — a free, self-hosted Notion-style task manager widget for Windows, showing a task list and an open task's details side by side" />
+<img src=".github/assets/hero.png" width="680" alt="tasky — a free, self-hosted Notion-style task manager widget for Windows, showing a task list and an open task's details side by side" />
 
-# 🌱 Task Nest
+# 🌱 tasky
 
 **A free, self-hosted, Notion-style task manager that lives as a cute little widget on your desktop.**
 No account. No subscription. No server. Just your tasks, on your machine.
 
-[![Download](https://img.shields.io/github/v/release/GovinduSasanka/task-nest?label=Download&style=for-the-badge&color=5DA271)](../../releases/latest)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue?style=for-the-badge)](LICENSE)
+[![Download](https://img.shields.io/github/v/release/YolarGames/tasky?label=Download&style=for-the-badge&color=5DA271)](../../releases/latest)
+[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue?style=for-the-badge)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows-informational?style=for-the-badge)](#%EF%B8%8F-install)
 
 </div>
 
 ---
 
-Most to-do apps live in a browser tab you forget about, or a mobile app you never open. **Task Nest sits right on your desktop like a sticky note**: a small, always-there widget with lists, task statuses, priorities and a Notion-style detail view, without the sign-ups, sync fees or bloat.
+Most to-do apps live in a browser tab you forget about, or a mobile app you never open. **tasky sits right on your desktop like a sticky note**: a small, always-there widget with lists, task statuses, priorities and a Notion-style detail view, without the sign-ups, sync fees or bloat.
 
 It's a **free and open-source alternative** to paid task widgets and desktop sticky-note apps, built for people who want a simple task manager that keeps their data local. It is a single Electron app of plain HTML, CSS and JavaScript (no framework, no build step to run it), and it never makes a network request.
 
@@ -72,11 +72,11 @@ It's a **free and open-source alternative** to paid task widgets and desktop sti
 
 ## 📸 Screenshots
 
-<img src=".github/assets/hero.png" width="680" alt="Task Nest task list with the detail panel open" />
+<img src=".github/assets/hero.png" width="680" alt="tasky task list with the detail panel open" />
 
 ## ⬇️ Install
 
-**[Download the latest installer](../../releases/latest)** → run `Task-Nest-Setup-x.x.x.exe` → done.
+**[Download the latest installer](../../releases/latest)** → run `tasky-Setup-x.x.x.exe` → done.
 
 - Installs for your user account (no admin rights needed)
 - Adds a Desktop and Start Menu shortcut, and launches when setup finishes
@@ -111,34 +111,34 @@ Currently Windows only (x64). macOS/Linux builds are welcome as a PR: the app is
 
 ## 🔒 Your data, your machine
 
-Everything is saved to `%APPDATA%\Task Nest\tasknest.json` as you go (writes are debounced by 250 ms and flushed when the app quits or Windows signs out). Nothing leaves your machine.
+Everything is saved to `%APPDATA%\tasky\tasky.json` as you go (writes are debounced by 250 ms and flushed when the app quits or Windows signs out). Nothing leaves your machine.
 
-- A rolling backup (`tasknest.bak.json`) is made every time the app starts, plus one dated backup per day for the last 7 days in `%APPDATA%\Task Nest\backups\`
+- A rolling backup (`tasky.bak.json`) is made every time the app starts, plus one dated backup per day for the last 7 days in `%APPDATA%\tasky\backups\`
 - **⋯** menu → **Open data & backups folder** takes you straight there
 - Uninstalling does **not** delete your tasks
-- If the data file exists but can't be read, Task Nest tries the temp file and the rolling backup, and if all fail it shows an error instead of overwriting your file with a fresh one
+- If the data file exists but can't be read, tasky tries the temp file and the rolling backup, and if all fail it shows an error instead of overwriting your file with a fresh one
 
 ## 🧠 How it works
 
-Task Nest is a standard three-part Electron app.
+tasky is a standard three-part Electron app.
 
 ```
  ┌────────────────────────── main.js (main process) ──────────────────────────┐
  │  BrowserWindow (frameless, transparent)   Tray + menu   Alt+Shift+T hotkey │
  │  Window sizing: collapsed 400px / expanded 780px / mini 78px tall          │
- │  Persistence: tasknest.json, window.json, backups/, nest.log (userData)    │
+ │  Persistence: tasky.json, window.json, backups/, tasky.log (userData)      │
  │  Auto-start: app.setLoginItemSettings   Single-instance lock               │
  └──────────────▲───────────────────────────────────────────────┬─────────────┘
                 │ ipcMain handlers (data:*, win:*, app:*)        │ 'pinned-changed'
  ┌──────────────┴──────────── preload.js ───────────────────────▼─────────────┐
- │  contextBridge exposes window.nest = { load, save, saveSync, setExpanded,  │
+ │  contextBridge exposes window.tasky = { load, save, saveSync, setExpanded, │
  │  setMini, togglePin, getAutoStart, setAutoStart, openData, quit, ... }     │
  └──────────────▲─────────────────────────────────────────────────────────────┘
                 │
  ┌──────────────┴──────── src/ (renderer: index.html, app.js, styles.css) ────┐
  │  State object S { version, activeCat, categories[], tasks[] }              │
  │  Tabs, task list, detail panel, menus, pickers, toasts, footer scenes      │
- │  persist() → debounced window.nest.save(S)                                 │
+ │  persist() → debounced window.tasky.save(S)                                │
  └────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -146,15 +146,15 @@ Task Nest is a standard three-part Electron app.
 - Creates the widget window with `contextIsolation: true` and `nodeIntegration: false`, and resizes it as the detail panel opens (to the right if it fits on that screen, otherwise to the left) and in mini mode.
 - Owns all file access. Writes go to a `.tmp` file and are renamed into place; every file operation is retried with backoff because antivirus or indexing can briefly lock files right after Windows sign-in. If the rename stays blocked it falls back to writing in place.
 - Validates data before saving (it must contain `categories` and `tasks` arrays) and rejects anything else.
-- Keeps a small log (`nest.log`, rotated at 256 KB) for diagnosing start-up problems.
+- Keeps a small log (`tasky.log`, rotated at 256 KB) for diagnosing start-up problems.
 - Reloads the renderer if the preload bridge is missing or the renderer process dies, so the UI never runs without the ability to save.
 - On first launch enables "Start with Windows"; if you move from a dev copy to the installed app it re-points start-up to the installed exe.
 
-**Preload (`preload.js`)** exposes a minimal `window.nest` API over IPC; the renderer has no Node access.
+**Preload (`preload.js`)** exposes a minimal `window.tasky` API over IPC; the renderer has no Node access.
 
 **Renderer (`src/app.js`)** holds the whole app state in one object, renders it with template strings, and calls `persist()` after every change. Task rows animate into their new sorted positions. When opened in a normal browser (outside Electron) it falls back to `localStorage`, which is handy for previewing UI changes.
 
-**Data model** (`tasknest.json`):
+**Data model** (`tasky.json`):
 
 ```json
 {
@@ -177,8 +177,8 @@ Task Nest is a standard three-part Electron app.
 **Requirements:** [Node.js](https://nodejs.org/) (with npm) and Windows for the installer build. No environment variables, API keys or accounts are needed.
 
 ```bash
-git clone https://github.com/GovinduSasanka/task-nest.git
-cd task-nest
+git clone https://github.com/YolarGames/tasky.git
+cd tasky
 npm install
 npm start           # runs the app with Electron
 ```
@@ -186,7 +186,7 @@ npm start           # runs the app with Electron
 Build your own installer:
 
 ```bash
-npm run dist        # → dist/Task-Nest-Setup-x.x.x.exe  (electron-builder, NSIS, x64)
+npm run dist        # → dist/tasky-Setup-x.x.x.exe  (electron-builder, NSIS, x64)
 ```
 
 Regenerate the app icon from the inline SVG in `build/make-icon.js`:
@@ -211,7 +211,7 @@ Make it your own: the code is short and readable on purpose. Fork it, re-theme i
 | Path | What it is |
 |---|---|
 | `main.js` | Main process: window, tray, global shortcut, auto-start, IPC handlers, file persistence and backups |
-| `preload.js` | Context bridge exposing the `window.nest` API to the UI |
+| `preload.js` | Context bridge exposing the `window.tasky` API to the UI |
 | `src/index.html` | Widget markup: header, tabs, task list, add box, detail panel, footer |
 | `src/app.js` | All UI logic: state, rendering, sorting, quick-add parsing, menus, date/time pickers, footer scenes |
 | `src/styles.css` | Styles and animations |
@@ -219,21 +219,22 @@ Make it your own: the code is short and readable on purpose. Fork it, re-theme i
 | `build/make-icon.js` | Renders `build/icon.png` from an inline SVG (`npm run icon`) |
 | `.github/assets/hero.png` | README screenshot |
 | `package.json` | Scripts, dev dependencies and electron-builder config |
-| `LICENSE` | MIT licence |
+| `LICENSE` | GPL-3.0 licence text |
+| `NOTICE` | Copyright notice and the original Task Nest MIT notice |
 
 ## ⚙️ Configuration
 
-There is no config file to edit; everything is set from the UI and stored in the app's data folder (`%APPDATA%\Task Nest\`):
+There is no config file to edit; everything is set from the UI and stored in the app's data folder (`%APPDATA%\tasky\`):
 
 | File | Contents |
 |---|---|
-| `tasknest.json` | Your lists and tasks |
-| `tasknest.bak.json` | Backup taken at each app start |
-| `backups/tasknest-YYYY-MM-DD.json` | Daily backups, last 7 kept |
+| `tasky.json` | Your lists and tasks |
+| `tasky.bak.json` | Backup taken at each app start |
+| `backups/tasky-YYYY-MM-DD.json` | Daily backups, last 7 kept |
 | `window.json` | Widget position, pin state and auto-start preference |
-| `nest.log` | Start-up and save diagnostics |
+| `tasky.log` | Start-up and save diagnostics |
 
-Build settings live in the `build` section of `package.json` (app ID `com.tasknest.widget`, NSIS one-click, per-user, app data kept on uninstall, installer name `Task-Nest-Setup-${version}.exe`). Window sizes are constants at the top of `main.js` (`COLLAPSED_W`, `EXPANDED_W`, `MINI_H`, `MARGIN`).
+Build settings live in the `build` section of `package.json` (app ID `com.tasky.widget`, NSIS one-click, per-user, app data kept on uninstall, installer name `tasky-Setup-${version}.exe`). Window sizes are constants at the top of `main.js` (`COLLAPSED_W`, `EXPANDED_W`, `MINI_H`, `MARGIN`).
 
 ## 🗺️ Roadmap
 
@@ -247,18 +248,20 @@ Have an idea or found a bug? [Open an issue](../../issues).
 ## 📝 Notes and limitations
 
 - Windows x64 only for now; the installer isn't code-signed, so SmartScreen will warn on first run.
-- Single device: there is no sync. Copy `tasknest.json` to move your tasks to another PC.
+- Single device: there is no sync. Copy `tasky.json` to move your tasks to another PC.
 - Due dates and times are for display and sorting context only; there are no reminders or notifications.
 - Only one copy of the app runs at a time; launching it again just shows the existing widget.
 
 ## 💛 Support
 
-If Task Nest earns a spot on your desktop, a ⭐ on the repo goes a long way: it's the easiest way to help others find it.
+If tasky earns a spot on your desktop, a ⭐ on the repo goes a long way: it's the easiest way to help others find it.
 
 ## License
 
-[MIT](LICENSE): do what you like with it, including selling your own fork. Just don't use the name "Task Nest" or its logo for a competing product.
+[GPL-3.0](LICENSE): you are free to use, study, share and change tasky. If you distribute it, changed or not, you must make the source available under the same licence.
+
+tasky is based on Task Nest by Govindu Sasanka, released under the MIT License; see [NOTICE](NOTICE).
 
 <div align="center">
-<sub>Built with 🌱 by <a href="https://github.com/GovinduSasanka">Govindu Sasanka</a></sub>
+<sub>Built with 🔥 by <a href="https://github.com/YolarGames">Mykyta Ivanin</a>, based on Task Nest by <a href="https://github.com/GovinduSasanka">Govindu Sasanka</a></sub>
 </div>

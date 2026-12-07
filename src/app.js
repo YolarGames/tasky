@@ -1,10 +1,8 @@
-/* Task Nest — renderer */
-
 // Browser fallback so the UI can be previewed outside Electron (never used inside the app).
 const IN_APP = navigator.userAgent.includes('Electron');
-const api = window.nest || (IN_APP ? null : {
-  load: async () => { try { const d = JSON.parse(localStorage.getItem('tasknest')); return d ? { status: 'ok', data: d } : { status: 'empty' }; } catch { return { status: 'empty' }; } },
-  save: (d) => localStorage.setItem('tasknest', JSON.stringify(d)),
+const api = window.tasky || (IN_APP ? null : {
+  load: async () => { try { const d = JSON.parse(localStorage.getItem('tasky')); return d ? { status: 'ok', data: d } : { status: 'empty' }; } catch { return { status: 'empty' }; } },
+  save: (d) => localStorage.setItem('tasky', JSON.stringify(d)),
   expandSide: async () => 'right',
   setExpanded: async () => 'right',
   setMini: async (on) => on,
@@ -988,7 +986,7 @@ $('#btnMenu').onclick = async (e) => {
   const auto = await api.getAutoStart();
   const pinned = $('#btnPin').classList.contains('on');
   showMenu(e.currentTarget, [
-    { icon: '🚀', label: 'Start with Windows', checked: auto, onClick: async () => { const v = await api.setAutoStart(!auto); toast(v ? 'Task Nest will open when you start your laptop' : 'Won’t open at startup'); } },
+    { icon: '🚀', label: 'Start with Windows', checked: auto, onClick: async () => { const v = await api.setAutoStart(!auto); toast(v ? 'tasky will open when you start your laptop' : 'Won’t open at startup'); } },
     { icon: '📌', label: 'Always on top', checked: pinned, onClick: () => $('#btnPin').click() },
     { sep: true },
     { icon: '🧹', label: 'Clear completed in this list', onClick: clearCompleted },
@@ -998,7 +996,7 @@ $('#btnMenu').onclick = async (e) => {
     { icon: '⏰', label: '“Gym 6pm” sets a time', onClick: () => $('#addInput').focus() },
     { icon: '🚩', label: '“Pay rent !high” sets priority', onClick: () => $('#addInput').focus() },
     { sep: true },
-    { icon: '👋', label: 'Quit Task Nest', danger: true, onClick: () => api.quit() },
+    { icon: '👋', label: 'Quit tasky', danger: true, onClick: () => api.quit() },
   ]);
 };
 
@@ -1031,7 +1029,7 @@ document.addEventListener('keydown', (e) => {
     await new Promise((r) => setTimeout(r, 500 * (i + 1)));
   }
   if (res.status === 'error') {
-    $('#tasks').innerHTML = `<li class="empty"><span class="big">🫣</span>Couldn't open your tasks.<br/>They're safe — restart Task Nest to try again.</li>`;
+    $('#tasks').innerHTML = `<li class="empty"><span class="big">🫣</span>Couldn't open your tasks.<br/>They're safe — restart tasky to try again.</li>`;
     return; // do NOT overwrite the file with anything
   }
   S = res.status === 'ok' ? res.data : seed();

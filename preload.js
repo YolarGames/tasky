@@ -1,6 +1,6 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
-contextBridge.exposeInMainWorld('nest', {
+contextBridge.exposeInMainWorld('tasky', {
   load: () => ipcRenderer.invoke('data:load'),
   save: (data) => ipcRenderer.send('data:save', data),
   saveSync: (data) => ipcRenderer.sendSync('data:save-sync', data),

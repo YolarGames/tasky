@@ -16,13 +16,13 @@ let fullHeight = 680;
 
 // ---------- persistence ----------
 const userFile = (name) => path.join(app.getPath('userData'), name);
-const DATA = 'tasknest.json';
+const DATA = 'tasky.json';
 const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
 function log(...args) {
   const line = `[${new Date().toISOString()}] ${args.join(' ')}\n`;
   try {
-    const f = userFile('nest.log');
+    const f = userFile('tasky.log');
     if (fs.existsSync(f) && fs.statSync(f).size > 256 * 1024) fs.renameSync(f, f + '.old');
     fs.appendFileSync(f, line);
   } catch { /* logging must never break the app */ }
@@ -59,7 +59,7 @@ function writeJSON(name, data) {
 // Load tasks. Never pretends the file is missing when it merely failed to read.
 function loadData() {
   const file = userFile(DATA);
-  const candidates = [file, file + '.tmp', userFile('tasknest.bak.json')];
+  const candidates = [file, file + '.tmp', userFile('tasky.bak.json')];
   if (!candidates.some((f) => fs.existsSync(f))) { log('load: no data yet (first run)'); return { status: 'empty' }; }
   for (const f of candidates) {
     if (!fs.existsSync(f)) continue;
@@ -83,12 +83,12 @@ function backupOnce(data) {
   backedUp = true;
   try {
     const text = JSON.stringify(data, null, 2);
-    writeFileSafe(userFile('tasknest.bak.json'), text);
+    writeFileSafe(userFile('tasky.bak.json'), text);
     const dir = userFile('backups');
     fs.mkdirSync(dir, { recursive: true });
     const day = new Date().toISOString().slice(0, 10);
-    fs.writeFileSync(path.join(dir, `tasknest-${day}.json`), text);
-    fs.readdirSync(dir).filter((n) => n.startsWith('tasknest-')).sort().slice(0, -7)
+    fs.writeFileSync(path.join(dir, `tasky-${day}.json`), text);
+    fs.readdirSync(dir).filter((n) => n.startsWith('tasky-')).sort().slice(0, -7)
       .forEach((n) => fs.unlinkSync(path.join(dir, n)));
   } catch (err) { log('backup failed:', err.message); }
 }
@@ -190,7 +190,7 @@ function createWindow() {
     alwaysOnTop: !!prefs.pinned,
     show: false,
     icon: appIcon(256),
-    title: 'Task Nest',
+    title: 'tasky',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -206,7 +206,7 @@ function createWindow() {
   win.webContents.on('preload-error', (_e, p, err) => log('preload error:', p, err && err.message));
   win.webContents.on('render-process-gone', (_e, d) => { log('renderer gone:', d.reason); if (!app.isQuitting) win.reload(); });
   win.webContents.on('did-finish-load', async () => {
-    const ok = await win.webContents.executeJavaScript('!!window.nest').catch(() => false);
+    const ok = await win.webContents.executeJavaScript('!!window.tasky').catch(() => false);
     if (!ok) {
       log('bridge missing after load, reload #' + (reloads + 1));
       if (reloads++ < 5) setTimeout(() => win.reload(), 400 * reloads);
@@ -243,7 +243,7 @@ function toggleShow() {
 function buildTrayMenu() {
   if (!tray) return;
   tray.setContextMenu(Menu.buildFromTemplate([
-    { label: 'Show Task Nest', click: () => { win.show(); win.focus(); } },
+    { label: 'Show tasky', click: () => { win.show(); win.focus(); } },
     { label: 'Hide', click: () => win.hide() },
     { type: 'separator' },
     { label: 'Start with Windows', type: 'checkbox', checked: getAutoStart(), click: (m) => setAutoStart(m.checked) },
@@ -327,7 +327,7 @@ if (!app.requestSingleInstanceLock()) {
   app.on('second-instance', () => { if (win) { win.show(); win.focus(); } });
 
   app.whenReady().then(() => {
-    app.setAppUserModelId('com.tasknest.widget');
+    app.setAppUserModelId('com.tasky.widget');
 
     log('start', app.getVersion(), app.isPackaged ? 'installed' : 'dev', process.execPath);
 
@@ -343,7 +343,7 @@ if (!app.requestSingleInstanceLock()) {
     createWindow();
 
     tray = new Tray(appIcon(32));
-    tray.setToolTip('Task Nest');
+    tray.setToolTip('tasky');
     tray.on('click', toggleShow);
     buildTrayMenu();
 

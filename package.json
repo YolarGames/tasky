@@ -1,6 +1,6 @@
 {
-  "name": "task-nest",
-  "productName": "Task Nest",
+  "name": "tasky",
+  "productName": "tasky",
   "version": "1.0.0",
   "description": "A cute, Notion-style task widget that lives on your desktop",
   "main": "main.js",
@@ -9,16 +9,16 @@
     "dist": "electron-builder --win nsis",
     "icon": "electron build/make-icon.js"
   },
-  "author": "Task Nest",
-  "license": "MIT",
+  "author": "Mykyta Ivanin",
+  "license": "GPL-3.0-only",
   "devDependencies": {
     "electron": "^44.4.5",
     "electron-builder": "^26.15.3"
   },
   "build": {
-    "appId": "com.tasknest.widget",
-    "productName": "Task Nest",
-    "copyright": "Task Nest",
+    "appId": "com.tasky.widget",
+    "productName": "tasky",
+    "copyright": "tasky",
     "directories": {
       "output": "dist",
       "buildResources": "build"
@@ -28,7 +28,9 @@
       "preload.js",
       "src/**/*",
       "build/icon.png",
-      "package.json"
+      "package.json",
+      "LICENSE",
+      "NOTICE"
     ],
     "win": {
       "target": [
@@ -46,10 +48,10 @@
       "perMachine": false,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Task Nest",
+      "shortcutName": "tasky",
       "runAfterFinish": true,
       "deleteAppDataOnUninstall": false,
-      "artifactName": "Task-Nest-Setup-${version}.${ext}"
+      "artifactName": "tasky-Setup-${version}.${ext}"
     }
   }
 }
