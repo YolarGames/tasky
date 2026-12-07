@@ -985,10 +985,8 @@ $('.header').addEventListener('dblclick', (e) => { if (!e.target.closest('button
 $('#btnMenu').onclick = async (e) => {
   const button = e.currentTarget;
   const auto = await api.getAutoStart();
-  const pinned = $('#btnPin').classList.contains('on');
   showMenu(button, [
     { icon: '🚀', label: 'Start with Windows', checked: auto, onClick: async () => { const v = await api.setAutoStart(!auto); toast(v ? 'tasky will open when you start your laptop' : 'Won’t open at startup'); } },
-    { icon: '📌', label: 'Always on top', checked: pinned, onClick: () => $('#btnPin').click() },
     { sep: true },
     { icon: '🧹', label: 'Clear completed in this list', onClick: clearCompleted },
     { icon: '📁', label: 'Open data & backups folder', onClick: () => api.openData() },
