@@ -108,6 +108,7 @@ Everything is saved to `tasky.json` in your tasks folder as you go (writes are d
 
 - A rolling backup (`tasky.bak.json`) is made every time the app starts, plus one dated backup per day for the last 7 days in the `backups\` folder next to it
 - **⋯** menu or tray → **Change tasks folder…** picks another folder. If it already has a `tasky.json`, tasky loads it; otherwise your current tasks are written there. The old file is left untouched.
+- If a chosen folder isn't there yet at start-up (e.g. a Google Drive or OneDrive folder whose app hasn't started), tasky shows "Loading your tasks..." and waits up to 2 minutes for it. It never saves until your tasks have loaded, so it can't overwrite them with an empty list.
 - **⋯** menu → **Open data & backups folder** takes you straight there
 - Uninstalling does **not** delete your tasks
 - If the data file exists but can't be read, tasky tries the temp file and the rolling backup, and if all fail it shows an error instead of overwriting your file with a fresh one

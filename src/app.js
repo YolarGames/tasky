@@ -1010,8 +1010,7 @@ async function changeTasksFolder() {
   const folderName = res.dir.split(/[\\/]/).filter(Boolean).pop();
   if (res.status === 'loaded') {
     if (openId) await closeDetail();
-    adoptData(res.data);
-    renderAll();
+    startWith(res.data);
     toast(`📁 Loaded tasks from “${folderName}”`);
   } else {
     toast(`📁 Tasks are now saved in “${folderName}”`);
@@ -1056,24 +1055,60 @@ function renderAll() {
   renderStats();
 }
 
+let started = false;
+function startWith(data) {
+  clearInterval(folderWaitTimer);
+  adoptData(data);
+  canSave = true;
+  if (!started) {
+    started = true;
+    $('.brand').insertAdjacentHTML('beforeend', '<span class="mini-count" id="miniCount"></span>');
+    setInterval(() => { renderGreeting(); renderFooter(); }, 60_000);
+  }
+  persist();
+  renderAll();
+}
+
+function showLoadError() {
+  $('#tasks').innerHTML = `<li class="empty"><span class="big">🫣</span>Couldn't open your tasks.<br/>They're safe — restart tasky to try again.</li>`;
+}
+
+function showFolderState(html, actions) {
+  $('#tasks').innerHTML = `<li class="empty">${html}<div class="empty-actions">${actions.map((a, i) => `<button data-i="${i}">${a.label}</button>`).join('')}</div></li>`;
+  $('#tasks').querySelectorAll('.empty-actions button').forEach((b) => { b.onclick = actions[b.dataset.i].onClick; });
+}
+
+const FOLDER_WAIT_MS = 120_000;
+const FOLDER_POLL_MS = 2_000;
+let folderWaitTimer = null;
+function waitForFolder(dir) {
+  const changeFolder = { label: 'Change tasks folder…', onClick: changeTasksFolder };
+  showFolderState('<span class="big">⏳</span>Loading your tasks...', [changeFolder]);
+  const deadline = Date.now() + FOLDER_WAIT_MS;
+  clearInterval(folderWaitTimer);
+  folderWaitTimer = setInterval(async () => {
+    const res = await api.load();
+    if (res.status === 'ok') return startWith(res.data);
+    if (res.status === 'error') { clearInterval(folderWaitTimer); return showLoadError(); }
+    if (Date.now() < deadline) return;
+    clearInterval(folderWaitTimer);
+    showFolderState(`<span class="big">🫣</span>Couldn't find your tasks folder<br/>${esc(dir)}`, [
+      { label: 'Try again', onClick: () => waitForFolder(dir) },
+      changeFolder,
+    ]);
+  }, FOLDER_POLL_MS);
+}
+
 (async function init() {
   if (!api) return; // main process will reload the window once the bridge is ready
+  setPinUI(await api.getPin());
   let res = { status: 'error' };
   for (let i = 0; i < 6; i++) {
     res = await api.load().catch(() => ({ status: 'error' }));
     if (res.status !== 'error') break;
     await new Promise((r) => setTimeout(r, 500 * (i + 1)));
   }
-  if (res.status === 'error') {
-    $('#tasks').innerHTML = `<li class="empty"><span class="big">🫣</span>Couldn't open your tasks.<br/>They're safe — restart tasky to try again.</li>`;
-    return; // do NOT overwrite the file with anything
-  }
-  adoptData(res.status === 'ok' ? res.data : seed());
-  canSave = true;
-  // header mini counter
-  $('.brand').insertAdjacentHTML('beforeend', '<span class="mini-count" id="miniCount"></span>');
-  persist();
-  renderAll();
-  setPinUI(await api.getPin());
-  setInterval(() => { renderGreeting(); renderFooter(); }, 60_000);
+  if (res.status === 'error') return showLoadError();
+  if (res.status === 'unavailable') return waitForFolder(res.dir);
+  startWith(res.status === 'ok' ? res.data : seed());
 })();

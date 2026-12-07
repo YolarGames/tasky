@@ -61,6 +61,7 @@ function writeJSON(name, data) {
 function loadData() {
   const res = loadDataFrom(dataDir());
   if (res.status === 'ok') backupOnce(res.data);
+  if (res.status === 'empty' && prefs.dataDir) return { status: 'unavailable', dir: prefs.dataDir };
   return res;
 }
 
@@ -244,7 +245,10 @@ async function changeDataFolder() {
     return { status: 'error' };
   }
   if (found.status === 'empty') {
-    if (!lastData) throw new Error('no tasks loaded to copy into ' + dir);
+    if (!lastData) {
+      await dialog.showMessageBox(win, { type: 'error', title: 'tasky', message: 'That folder has no tasks.', detail: `Your tasks haven't loaded yet, so there is nothing to copy into ${dir}.\n\nPick a folder that has a tasky.json.` });
+      return { status: 'error' };
+    }
     try { writeFileSafe(path.join(dir, DATA), JSON.stringify(lastData, null, 2)); } catch (err) {
       await dialog.showMessageBox(win, { type: 'error', title: 'tasky', message: 'Couldn’t save tasks in that folder.', detail: `${err.message}\n\nYour tasks are still saved in ${dataDir()}` });
       return { status: 'error' };

@@ -469,11 +469,13 @@ body.mini .mini-count { display: inline; }
 .menu:has(.cal), .menu:has(.tp) { padding: 8px; }
 .cal { width: 252px; }
 .cal-quick { display: flex; gap: 4px; margin-bottom: 8px; }
-.cal-quick button {
+.empty-actions { display: flex; justify-content: center; gap: 6px; margin-top: 12px; }
+.cal-quick button, .empty-actions button {
   flex: 1; height: 28px; border-radius: 8px; font-size: 12px; font-weight: 500; color: var(--ink-2);
   background: var(--bg); border: 1px solid var(--line-soft); transition: background .15s, transform .15s var(--spring), color .15s;
 }
-.cal-quick button:hover { background: var(--green-soft); color: var(--ink); transform: translateY(-1px); }
+.empty-actions button { flex: none; padding: 0 12px; }
+.cal-quick button:hover, .empty-actions button:hover { background: var(--green-soft); color: var(--ink); transform: translateY(-1px); }
 .cal-head { display: flex; justify-content: space-between; align-items: center; padding: 2px 4px 6px; font-weight: 600; font-size: 13px; }
 .cal-head .nav { width: 26px; height: 26px; border-radius: 7px; font-size: 16px; color: var(--ink-2); transition: background .15s; }
 .cal-head .nav:hover { background: var(--hover); }
