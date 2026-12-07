@@ -13,6 +13,8 @@ let expanded = false;
 let expandSide = 'right';
 let mini = false;
 let fullHeight = 680;
+let minHeight = 0;
+let resizeDrag = null;
 
 // ---------- persistence ----------
 const userFile = (name) => path.join(app.getPath('userData'), name);
@@ -140,7 +142,7 @@ function workAreaFor(bounds) {
 
 function createWindow() {
   const wa = screen.getPrimaryDisplay().workArea;
-  fullHeight = Math.min(860, wa.height - MARGIN * 2);
+  fullHeight = prefs.height ? Math.min(prefs.height, wa.height) : Math.min(860, wa.height - MARGIN * 2);
 
   let x = wa.x + wa.width - COLLAPSED_W - MARGIN + 10;
   let y = wa.y + MARGIN;
@@ -194,17 +196,19 @@ function createWindow() {
   });
   win.on('session-end', () => { log('windows session ending'); if (lastData) saveData(lastData); });
 
-  win.on('moved', () => {
-    const b = win.getBounds();
-    // always remember the position of the *collapsed* window
-    const cx = expanded && expandSide === 'left' ? b.x + (EXPANDED_W - COLLAPSED_W) : b.x;
-    prefs.bounds = { x: cx, y: b.y };
-    savePrefs();
-  });
+  win.on('moved', rememberPosition);
 
   win.on('close', (e) => {
     if (!app.isQuitting) { e.preventDefault(); win.hide(); }
   });
+}
+
+function rememberPosition() {
+  const b = win.getBounds();
+  // always remember the position of the *collapsed* window
+  const cx = expanded && expandSide === 'left' ? b.x + (EXPANDED_W - COLLAPSED_W) : b.x;
+  prefs.bounds = { x: cx, y: b.y };
+  savePrefs();
 }
 
 function setBounds(b) {
@@ -321,6 +325,37 @@ ipcMain.handle('win:set-mini', (_e, on) => {
   }
   setBounds({ x: b.x, y, width: b.width, height: on ? MINI_H : fullHeight });
   return mini;
+});
+
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(v, hi));
+
+ipcMain.on('win:set-min-height', (_e, h) => {
+  minHeight = h;
+  fullHeight = Math.max(fullHeight, minHeight);
+  const b = win.getBounds();
+  if (!mini && b.height < minHeight) setBounds({ ...b, height: minHeight });
+});
+
+function followResizeDrag() {
+  const { start, startCursorY, wa } = resizeDrag;
+  const dy = screen.getCursorScreenPoint().y - startCursorY;
+  const height = clamp(start.height + dy, minHeight, wa.y + wa.height - start.y);
+  const b = win.getBounds();
+  if (b.height !== height) setBounds({ ...b, height });
+}
+
+ipcMain.on('win:resize-start', () => {
+  const start = win.getBounds();
+  resizeDrag = { start, startCursorY: screen.getCursorScreenPoint().y, wa: workAreaFor(start) };
+  resizeDrag.timer = setInterval(followResizeDrag, 16);
+});
+
+ipcMain.on('win:resize-end', () => {
+  clearInterval(resizeDrag.timer);
+  resizeDrag = null;
+  fullHeight = win.getBounds().height;
+  prefs.height = fullHeight;
+  savePrefs();
 });
 
 ipcMain.on('win:hide', () => win.hide());

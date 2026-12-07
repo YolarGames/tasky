@@ -6,6 +6,9 @@ const api = window.tasky || (IN_APP ? null : {
   expandSide: async () => 'right',
   setExpanded: async () => 'right',
   setMini: async (on) => on,
+  setMinHeight: () => {},
+  resizeStart: () => {},
+  resizeEnd: () => {},
   hide: () => {},
   togglePin: async () => false,
   getPin: async () => false,
@@ -161,6 +164,8 @@ function renderStats(celebrate = false) {
   const open = S.tasks.filter((t) => !t.done).length;
   $('#miniCount').textContent = open ? `· ${open} left` : '· all done 🌸';
 }
+
+const EMPTY_LIST_HTML = `<li class="empty"><span class="big">🌱</span>Nothing here yet.<br/>Add your first task below.</li>`;
 
 // ---------- daily footer (a different little scene every day) ----------
 const SCENES = [
@@ -479,7 +484,7 @@ function renderList({ animate = false } = {}) {
   const ul = $('#tasks');
   const all = catTasks();
   if (!all.length) {
-    ul.innerHTML = `<li class="empty"><span class="big">🌱</span>Nothing here yet.<br/>Add your first task below.</li>`;
+    ul.innerHTML = EMPTY_LIST_HTML;
     return;
   }
   const before = animate ? rowPositions() : null;
@@ -983,6 +988,38 @@ $('#btnMini').onclick = async () => {
     ? '<svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
     : '<svg viewBox="0 0 24 24"><path d="M5 12h14" stroke-width="2" stroke-linecap="round"/></svg>';
 };
+const MIN_VISIBLE_TASKS = 3;
+const TASK_ROW_H = 46;
+const plantSpace = (() => { const pc = $('#plantCard'); return pc.offsetHeight + parseFloat(getComputedStyle(pc).marginTop); })();
+const emptyListHeight = (() => {
+  const ul = $('#tasks');
+  ul.innerHTML = EMPTY_LIST_HTML;
+  const cs = getComputedStyle(ul);
+  const h = ul.firstElementChild.offsetHeight + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+  ul.innerHTML = '';
+  return h;
+})();
+const minTasksSpace = Math.max(MIN_VISIBLE_TASKS * TASK_ROW_H, emptyListHeight);
+api.setMinHeight(Math.ceil(window.innerHeight - $('#tasks').offsetHeight - plantSpace + minTasksSpace));
+
+function fitPlantCard() {
+  const pc = $('#plantCard');
+  const spaceWithoutPlant = $('#tasks').offsetHeight + (pc.classList.contains('no-room') ? 0 : plantSpace);
+  pc.classList.toggle('no-room', spaceWithoutPlant - plantSpace < minTasksSpace);
+}
+fitPlantCard();
+window.addEventListener('resize', fitPlantCard);
+
+$('#resizeEdge').addEventListener('pointerdown', (e) => {
+  e.currentTarget.setPointerCapture(e.pointerId);
+  e.currentTarget.classList.add('dragging');
+  api.resizeStart();
+});
+$('#resizeEdge').addEventListener('lostpointercapture', (e) => {
+  e.currentTarget.classList.remove('dragging');
+  api.resizeEnd();
+});
+
 $('.header').addEventListener('dblclick', (e) => { if (!e.target.closest('button')) $('#btnMini').click(); });
 
 $('#btnMenu').onclick = async (e) => {
