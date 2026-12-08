@@ -295,7 +295,24 @@ tabsNav.addEventListener('dragstart', (e) => {
   e.dataTransfer.setData('text/plain', dragCat);
   requestAnimationFrame(() => el.classList.add('dragging'));
 });
+function scrollTabsNearEdges(e) {
+  const nr = tabsNav.getBoundingClientRect();
+  if (e.clientX < nr.left + 30) tabsNav.scrollLeft -= 8;
+  if (e.clientX > nr.right - 30) tabsNav.scrollLeft += 8;
+}
+const taskDropTab = (e) => {
+  const el = e.target.closest('.tab[data-id]');
+  return el && el.dataset.id !== dragTask.catId ? el : null;
+};
 tabsNav.addEventListener('dragover', (e) => {
+  if (dragTask) {
+    scrollTabsNearEdges(e);
+    tabsNav.querySelectorAll('.tab.drop-into').forEach((t) => t.classList.remove('drop-into'));
+    const el = taskDropTab(e); if (!el) return;
+    e.preventDefault();
+    el.classList.add('drop-into');
+    return;
+  }
   if (!dragCat) return;
   e.preventDefault();
   const el = e.target.closest('.tab[data-id]');
@@ -303,12 +320,20 @@ tabsNav.addEventListener('dragover', (e) => {
   if (!el || el.dataset.id === dragCat) return;
   const r = el.getBoundingClientRect();
   el.classList.add(e.clientX < r.left + r.width / 2 ? 'drop-before' : 'drop-after');
-  // auto-scroll when dragging near the edges
-  const nr = tabsNav.getBoundingClientRect();
-  if (e.clientX < nr.left + 30) tabsNav.scrollLeft -= 8;
-  if (e.clientX > nr.right - 30) tabsNav.scrollLeft += 8;
+  scrollTabsNearEdges(e);
+});
+tabsNav.addEventListener('dragleave', (e) => {
+  if (dragTask && !tabsNav.contains(e.relatedTarget)) tabsNav.querySelectorAll('.tab.drop-into').forEach((t) => t.classList.remove('drop-into'));
 });
 tabsNav.addEventListener('drop', (e) => {
+  if (dragTask) {
+    e.preventDefault();
+    const id = dragTask.id;
+    const catId = taskDropTab(e).dataset.id;
+    endTaskDrag();
+    moveTask(id, catId);
+    return;
+  }
   if (!dragCat) return;
   e.preventDefault();
   const el = e.target.closest('.tab[data-id]');
@@ -406,14 +431,20 @@ const STATUS = {
   progress: { label: 'In progress' },
   done: { label: 'Completed' },
 };
-const STATUS_RANK = { todo: 0, progress: 1 };
+const STATUS_RANK = { progress: 0, todo: 1 };
 const PRIORITY_RANK = { high: 0, medium: 1, low: 2, none: 3 };
+
+function moveToEnd(t) {
+  S.tasks.splice(S.tasks.indexOf(t), 1);
+  S.tasks.push(t);
+}
 
 function setStatus(t, s) {
   if (t.status === s) return;
   t.status = s;
   t.done = s === 'done';
   t.doneAt = t.done ? Date.now() : null;
+  moveToEnd(t);
 }
 
 function statusPill(s, extra = '') {
@@ -441,7 +472,7 @@ function taskRow(t, i, still = false) {
   if (t.notes || t.desc) meta.push(`<span class="mi">${ICON_NOTE}</span>`);
   if (t.date && t.date !== todayISO()) meta.push(`<span class="mi">${esc(fmtDate(t.date))}</span>`);
   return `
-    <li class="task ${t.status === 'done' ? 'done' : ''} ${t.id === openId ? 'selected' : ''} ${still ? 'still' : ''}" data-id="${t.id}" style="--i:${i}">
+    <li class="task ${t.status === 'done' ? 'done' : ''} ${t.id === openId ? 'selected' : ''} ${still ? 'still' : ''}" data-id="${t.id}" draggable="true" style="--i:${i}">
       <button class="check" title="Complete">${ICON_CHECK}</button>
       <div class="t-main">
         <div class="t-title">${esc(t.title)}</div>
@@ -452,7 +483,7 @@ function taskRow(t, i, still = false) {
     </li>`;
 }
 
-// To do first, then In progress; inside each, High → Medium → Low → none; then the order they were added.
+// In progress first, then To do; inside each, High → Medium → Low → none; then the order they were added.
 function sortActive(list) {
   return list
     .filter((t) => t.status !== 'done')
@@ -550,6 +581,58 @@ $('#tasks').addEventListener('contextmenu', (e) => {
   taskMenu(li.dataset.id, { x: e.clientX, y: e.clientY });
 });
 
+let dragTask = null;
+const tasksList = $('#tasks');
+
+const canReorderOnto = (dragged, target) =>
+  target !== dragged &&
+  dragged.status !== 'done' &&
+  target.status === dragged.status &&
+  (target.priority || 'none') === (dragged.priority || 'none');
+const isAbove = (a, b) => S.tasks.indexOf(a) < S.tasks.indexOf(b);
+
+function reorderTask(dragged, target) {
+  const goesAfter = isAbove(dragged, target);
+  S.tasks.splice(S.tasks.indexOf(dragged), 1);
+  S.tasks.splice(S.tasks.indexOf(target) + (goesAfter ? 1 : 0), 0, dragged);
+  persist();
+  renderList({ animate: true });
+}
+
+const clearTaskRowMarks = () => tasksList.querySelectorAll('.drop-above, .drop-below').forEach((el) => el.classList.remove('drop-above', 'drop-below'));
+function endTaskDrag() {
+  dragTask = null;
+  clearTaskRowMarks();
+  tasksList.querySelectorAll('.task.dragging').forEach((el) => el.classList.remove('dragging'));
+  tabsNav.querySelectorAll('.tab.drop-into').forEach((el) => el.classList.remove('drop-into'));
+}
+
+tasksList.addEventListener('dragstart', (e) => {
+  const li = e.target.closest('.task'); if (!li) return;
+  dragTask = task(li.dataset.id);
+  e.dataTransfer.effectAllowed = 'move';
+  e.dataTransfer.setData('text/plain', dragTask.id);
+  li.addEventListener('dragend', endTaskDrag, { once: true });
+  requestAnimationFrame(() => li.classList.add('dragging'));
+});
+tasksList.addEventListener('dragover', (e) => {
+  if (!dragTask) return;
+  clearTaskRowMarks();
+  const li = e.target.closest('.task'); if (!li) return;
+  const target = task(li.dataset.id);
+  if (!canReorderOnto(dragTask, target)) return;
+  e.preventDefault();
+  li.classList.add(isAbove(dragTask, target) ? 'drop-below' : 'drop-above');
+});
+tasksList.addEventListener('drop', (e) => {
+  if (!dragTask) return;
+  e.preventDefault();
+  const dragged = dragTask;
+  const target = task(e.target.closest('.task').dataset.id);
+  endTaskDrag();
+  reorderTask(dragged, target);
+});
+
 function afterStatusChange(id, s, wasDone) {
   const li = document.querySelector(`.task[data-id="${id}"]`);
   if (li) {
@@ -622,12 +705,12 @@ function deleteTask(id) {
   });
 }
 
-function taskMenu(id, anchor) {
+function taskMenu(id, anchor, { offerOpenDetails = true } = {}) {
   const t = task(id);
   const others = S.categories.filter((c) => c.id !== t.catId);
   const setTo = (s) => () => { const was = t.status === 'done'; setStatus(t, s); persist(); afterStatusChange(id, s, was); };
   showMenu(anchor, [
-    { icon: '📄', label: 'Open details', onClick: () => openDetail(id) },
+    ...(offerOpenDetails ? [{ icon: '📄', label: 'Open details', onClick: () => openDetail(id) }] : []),
     { label: 'Status', header: true },
     ...['todo', 'progress', 'done'].map((s) => ({
       icon: `<span class="status-pill st-${s} mini"><span class="sdot"></span></span>`,
@@ -657,6 +740,7 @@ function duplicateTask(id) {
 function moveTask(id, catId) {
   const t = task(id);
   t.catId = catId;
+  moveToEnd(t);
   persist();
   if (openId === id) closeDetail();
   renderList({ animate: true }); renderStats();
@@ -930,7 +1014,7 @@ $('#dSubs').addEventListener('keydown', (e) => {
 });
 
 $('#dClose').onclick = closeDetail;
-$('#dMore').onclick = (e) => taskMenu(openId, e.currentTarget);
+$('#dMore').onclick = (e) => taskMenu(openId, e.currentTarget, { offerOpenDetails: false });
 
 // ---------- menus ----------
 function closeMenu() { $('#menuLayer').innerHTML = ''; }

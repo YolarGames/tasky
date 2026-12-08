@@ -133,6 +133,7 @@ body.mini .resize-edge { display: none; }
   content: ""; position: absolute; top: 6px; bottom: 6px; width: 3px; border-radius: 3px; background: var(--green);
   animation: pop .25s var(--spring);
 }
+.tab.drop-into { background: var(--green-soft); border-color: var(--green); }
 .tab.drop-before::before { left: -5px; }
 .tab.drop-after::after { right: -5px; }
 .tab.add { padding: 0 11px; color: var(--muted); border-style: dashed; }
@@ -207,6 +208,7 @@ body.side-left .panes { flex-direction: row-reverse; }
 .task.leaving { animation: taskOut .28s var(--ease) forwards; }
 @keyframes taskOut { to { opacity: 0; transform: translateX(24px); height: 0; padding-top: 0; padding-bottom: 0; margin: 0; } }
 .task.still { animation: none; }
+.task.dragging { opacity: .35; }
 .task.drop-above::before, .task.drop-below::after {
   content: ""; position: absolute; left: 12px; right: 12px; height: 2px; background: var(--accent); border-radius: 2px;
 }
@@ -398,6 +400,7 @@ body.open .detail-col { opacity: 1; transform: none; }
 /* ---------- menus ---------- */
 .menu {
   position: fixed; z-index: 50; min-width: 180px;
+  -webkit-app-region: no-drag;
   background: var(--panel); border-radius: 12px; padding: 5px;
   border: 1px solid var(--line);
   box-shadow: 0 10px 30px rgba(40, 30, 10, .14), 0 2px 6px rgba(40, 30, 10, .06);
