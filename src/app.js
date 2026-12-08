@@ -95,10 +95,11 @@ const task = (id) => S.tasks.find((t) => t.id === id);
 const catTasks = () => S.tasks.filter((t) => t.catId === S.activeCat);
 
 // ---------- formatting ----------
+const toHHMM = (h, m) => `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 function fmtTime(hhmm) {
   if (!hhmm) return '';
   const [h, m] = hhmm.split(':').map(Number);
-  if (S.use24HourTime) return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+  if (S.use24HourTime) return toHHMM(h, m);
   return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
 }
 function systemUses24HourTime() {
@@ -946,20 +947,87 @@ function datePicker(anchor, value, onPick) {
 }
 
 // Themed time popover (replaces the native time input)
+const PICKER_MINUTES = [0, 15, 30, 45];
+const PICKER_HOURS_12 = [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+const PICKER_HOURS_24 = [...Array(24).keys()];
+
+function readTypedTime(digits) {
+  const readings = {
+    1: [[digits, '0']],
+    2: [[digits, '0'], [digits[0], digits[1] + '0']],
+    3: [[digits.slice(0, 2), digits[2] + '0'], [digits[0], digits.slice(1)]],
+    4: [[digits.slice(0, 2), digits.slice(2)]],
+  }[digits.length] ?? [];
+  return readings.map(([h, m]) => ({ hour: +h, minute: +m })).find(({ hour, minute }) => hour <= 23 && minute <= 59) ?? null;
+}
+
 function timePicker(anchor, value, onPick) {
+  const twelveHour = !S.use24HourTime;
+  let picked = value;
+  let pm = (value ? +value.slice(0, 2) : new Date().getHours()) >= 12;
+  let acceptedDigits = '';
   const wrap = document.createElement('div');
   wrap.className = 'tp';
-  const slots = [];
-  for (let m = 0; m < 24 * 60; m += 15) slots.push(`${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`);
   wrap.innerHTML = `
-    <div class="cal-quick">${['09:00', '12:00', '15:00', '18:00'].map((v) => `<button data-t="${v}">${S.use24HourTime ? fmtTime(v) : fmtTime(v).replace(':00', '')}</button>`).join('')}</div>
-    <div class="tp-list">${slots.map((v) => `<button class="slot ${v === value ? 'sel' : ''}" data-t="${v}">${fmtTime(v)}</button>`).join('')}</div>
+    <input class="tp-field" inputmode="numeric" maxlength="4" placeholder="Type a time">
+    ${twelveHour ? '<div class="cal-quick tp-meridiem"><button data-pm="0">AM</button><button data-pm="1">PM</button></div>' : ''}
+    <div class="tp-hours ${twelveHour ? 'twelve' : ''}">${(twelveHour ? PICKER_HOURS_12 : PICKER_HOURS_24).map((h) => `<button class="day" data-h="${h}">${twelveHour ? h : String(h).padStart(2, '0')}</button>`).join('')}</div>
+    <div class="tp-minutes">${PICKER_MINUTES.map((m) => `<button class="day" data-m="${m}">:${String(m).padStart(2, '0')}</button>`).join('')}</div>
     <div class="pick-foot"><button class="clear">Clear</button></div>`;
-  wrap.querySelectorAll('[data-t]').forEach((b) => b.onclick = () => { closeMenu(); onPick(b.dataset.t); });
+  const field = wrap.querySelector('.tp-field');
+
+  const hourOfCell = (cellHour) => (twelveHour ? (cellHour % 12) + (pm ? 12 : 0) : cellHour);
+  const isTwelveHourReading = (hour) => twelveHour && hour >= 1 && hour <= 12;
+  const typedTime = () => {
+    const t = readTypedTime(field.value);
+    if (!t) return null;
+    return { hour: isTwelveHourReading(t.hour) ? hourOfCell(t.hour) : t.hour, minute: t.minute };
+  };
+  const shownTime = () => typedTime() ?? (picked ? { hour: +picked.slice(0, 2), minute: +picked.slice(3) } : null);
+  const pick = (t) => { closeMenu(); onPick(toHHMM(t.hour, t.minute)); };
+
+  const paint = () => {
+    const shown = shownTime();
+    wrap.querySelectorAll('[data-pm]').forEach((b) => b.classList.toggle('on', (b.dataset.pm === '1') === pm));
+    wrap.querySelectorAll('[data-h]').forEach((b) => b.classList.toggle('sel', !!shown && hourOfCell(+b.dataset.h) === shown.hour));
+    wrap.querySelectorAll('[data-m]').forEach((b) => {
+      b.classList.toggle('sel', !!shown && shown.minute === +b.dataset.m);
+      b.disabled = !shown;
+    });
+  };
+
+  wrap.querySelectorAll('[data-pm]').forEach((b) => b.onclick = () => { pm = b.dataset.pm === '1'; paint(); });
+  wrap.querySelectorAll('[data-h]').forEach((b) => b.onclick = () => {
+    picked = toHHMM(hourOfCell(+b.dataset.h), 0);
+    field.value = acceptedDigits = '';
+    onPick(picked);
+    paint();
+  });
+  wrap.querySelectorAll('[data-m]').forEach((b) => b.onclick = () => pick({ hour: shownTime().hour, minute: +b.dataset.m }));
   wrap.querySelector('.clear').onclick = () => { closeMenu(); onPick(''); };
+
+  field.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      const t = typedTime();
+      if (t) pick(t);
+    } else if (twelveHour && /^[ap]$/i.test(e.key)) {
+      e.preventDefault();
+      pm = e.key.toLowerCase() === 'p';
+      paint();
+    }
+  });
+  field.addEventListener('input', () => {
+    const t = readTypedTime(field.value);
+    if (field.value !== '' && !(/^\d+$/.test(field.value) && t)) { field.value = acceptedDigits; return; }
+    acceptedDigits = field.value;
+    if (t && twelveHour && !isTwelveHourReading(t.hour)) pm = t.hour >= 12;
+    paint();
+  });
+
   showMenu(anchor, [{ custom: () => wrap }]);
-  const target = wrap.querySelector('.slot.sel') || wrap.querySelector('[data-t="09:00"].slot');
-  wrap.querySelector('.tp-list').scrollTop = target.offsetTop - 60;
+  paint();
+  field.focus();
 }
 
 $('#dDateBtn').onclick = (e) => datePicker(e.currentTarget, task(openId).date, setDate);
