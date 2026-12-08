@@ -1,0 +1,103 @@
+:root {
+  --bg: #FBFAF7;
+  --panel: #FFFFFF;
+  --line: #EEEBE4;
+  --line-soft: #F3F1EC;
+  --hover: #F4F2ED;
+  --ink: #37352F;
+  --ink-2: #5F5E5A;
+  --muted: #A09E98;
+  --on-accent: #FFFFFF;
+  --selection: #D6E6FB;
+
+  --green: #5DA271;
+  --green-soft: #E6F2E8;
+  --green-line: #D2E7D6;
+  --green-ring: #CFE5D4;
+  --blue: #3E7BD6;
+  --blue-soft: #E7F0FC;
+  --accent: var(--blue);
+  --sel: #EAF1FC;
+  --sel-line: #D8E5F8;
+  --pink: #D4577A;
+  --pink-soft: #FCE8EE;
+  --amber: #C27C1E;
+  --amber-soft: #FBF0DC;
+
+  --window-edge: rgba(0, 0, 0, .06);
+  --shadow-window: 0 1px 2px rgba(40, 30, 10, .06), 0 6px 20px rgba(40, 30, 10, .10);
+  --shadow-menu: 0 10px 30px rgba(40, 30, 10, .14), 0 2px 6px rgba(40, 30, 10, .06);
+  --pill-hover-ring: rgba(0, 0, 0, .03);
+
+  --scrollbar: #E3E0D8;
+  --check-line: #CFCBC2;
+  --progress-track: #EFEDE8;
+  --progress-from: #8CC79A;
+  --progress-shine: rgba(255, 255, 255, .55);
+  --count-hover: #EAE7E0;
+  --day-out: #CAC7BF;
+  --plant-from: #FAF6EE;
+  --plant-to: #F6F1E6;
+
+  --toast-bg: #37352F;
+  --toast-ink: #FFFFFF;
+  --toast-action: #9FD2AC;
+
+  --status-todo-bg: #F0EEEA;
+  --status-todo-ink: #6F6D67;
+  --status-todo-dot: #B3B0A8;
+  --status-doing-bg: #E5EEFB;
+  --status-doing-ink: #2F6BC0;
+  --status-done-bg: #E4F1E7;
+  --status-done-ink: #3F8454;
+
+  --priority-high: var(--pink);
+  --priority-medium: var(--amber);
+  --priority-low: var(--blue);
+  --priority-none: #C9C6BE;
+
+  --tag-blue-bg: #E7F0FC;
+  --tag-blue-ink: #3E7BD6;
+  --tag-purple-bg: #EFE9FB;
+  --tag-purple-ink: #7A5BC7;
+  --tag-green-bg: #E6F2E8;
+  --tag-green-ink: #4F9463;
+  --tag-pink-bg: #FCE8EE;
+  --tag-pink-ink: #C94F72;
+  --tag-amber-bg: #FBF0DC;
+  --tag-amber-ink: #B87718;
+  --tag-teal-bg: #E4F4F4;
+  --tag-teal-ink: #2E8F8F;
+
+  --scene-sprout-from: #FAF6EE;
+  --scene-sprout-to: #F4EEE2;
+  --scene-sprout-ink: #7C7566;
+  --scene-sprout-accent: #D4577A;
+  --scene-sprout-ground: #E9E4D8;
+  --scene-sunny-from: #EEF5FC;
+  --scene-sunny-to: #F3F0FA;
+  --scene-sunny-ink: #5B6B82;
+  --scene-sunny-accent: #E9A93A;
+  --scene-coffee-from: #FBF4EA;
+  --scene-coffee-to: #F5EADB;
+  --scene-coffee-ink: #7A5F48;
+  --scene-coffee-accent: #B98158;
+  --scene-coffee-ground: #EADBC8;
+  --scene-night-from: #F2EFFB;
+  --scene-night-to: #E9E5F7;
+  --scene-night-ink: #6B5E91;
+  --scene-night-accent: #9C86D6;
+  --scene-cactus-from: #EEF7F0;
+  --scene-cactus-to: #E5F2E9;
+  --scene-cactus-ink: #4F7A5B;
+  --scene-cactus-accent: #E58FA8;
+  --scene-peaks-from: #FDF2EA;
+  --scene-peaks-to: #FAE7DB;
+  --scene-peaks-ink: #9A6650;
+  --scene-peaks-accent: #E58F6B;
+  --scene-tulip-from: #FDF0F4;
+  --scene-tulip-to: #FAE5EC;
+  --scene-tulip-ink: #A05571;
+  --scene-tulip-accent: #E07A9B;
+  --scene-tulip-ground: #F3D5DF;
+}

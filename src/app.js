@@ -28,15 +28,12 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 const todayISO = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
 
 const EMOJIS = ['💼', '🏠', '📚', '🏡', '💪', '🎨', '🛒', '✈️', '💡', '🎯', '🌱', '💰', '🧘', '🎮', '🍳', '❤️', '🐾', '📝'];
-const TAG_COLORS = [
-  ['#E7F0FC', '#3E7BD6'], ['#EFE9FB', '#7A5BC7'], ['#E6F2E8', '#4F9463'],
-  ['#FCE8EE', '#C94F72'], ['#FBF0DC', '#B87718'], ['#E4F4F4', '#2E8F8F'],
-];
+const TAG_COLORS = ['blue', 'purple', 'green', 'pink', 'amber', 'teal'].map((c) => [`var(--tag-${c}-bg)`, `var(--tag-${c}-ink)`]);
 const PRIORITY = {
-  high: { label: 'High', color: '#D4577A' },
-  medium: { label: 'Medium', color: '#C27C1E' },
-  low: { label: 'Low', color: '#3E7BD6' },
-  none: { label: 'None', color: '#C9C6BE' },
+  high: { label: 'High', color: 'var(--priority-high)' },
+  medium: { label: 'Medium', color: 'var(--priority-medium)' },
+  low: { label: 'Low', color: 'var(--priority-low)' },
+  none: { label: 'None', color: 'var(--priority-none)' },
 };
 
 // ---------- state ----------
@@ -176,41 +173,41 @@ const EMPTY_LIST_HTML = `<li class="empty"><span class="big">🌱</span>Nothing 
 
 // ---------- daily footer (a different little scene every day) ----------
 const SCENES = [
-  { name: 'sprout', bg: 'linear-gradient(135deg,#FAF6EE,#F4EEE2)', ink: '#7C7566', accent: '#D4577A', mark: '♡',
+  { name: 'sprout', mark: '♡',
     text: 'Small steps,<br/>big progress.',
-    svg: `<ellipse cx="30" cy="54" rx="14" ry="3" fill="#E9E4D8"/>
+    svg: `<ellipse cx="30" cy="54" rx="14" ry="3" style="fill:var(--scene-sprout-ground)"/>
       <g class="sway" style="transform-origin:30px 54px"><path d="M30 54V30" stroke="#6FAE7E" stroke-width="3" stroke-linecap="round"/>
       <path d="M30 36c-2-9-9-13-18-12 1 9 8 13 18 12Z" fill="#8CC79A"/><path d="M30 31c1-9 8-14 17-14 0 9-7 14-17 14Z" fill="#6FAE7E"/></g>` },
-  { name: 'sunny', bg: 'linear-gradient(135deg,#EEF5FC,#F3F0FA)', ink: '#5B6B82', accent: '#E9A93A', mark: '✦',
+  { name: 'sunny', mark: '✦',
     text: 'Slow progress<br/>is still progress.',
     svg: `<g class="spin" style="transform-origin:24px 24px">${[0, 45, 90, 135, 180, 225, 270, 315].map((a) => `<rect x="23" y="7" width="2.4" height="6" rx="1.2" fill="#F6C86B" transform="rotate(${a} 24 24)"/>`).join('')}</g>
       <circle cx="24" cy="24" r="9" fill="#F6C86B"/>
       <g class="drift"><path d="M20 46a8 8 0 0 1 3-15.5A10 10 0 0 1 42 30a7.5 7.5 0 0 1 2 16Z" fill="#fff"/><path d="M20 46a8 8 0 0 1 3-15.5A10 10 0 0 1 42 30a7.5 7.5 0 0 1 2 16Z" fill="none" stroke="#DCE6F2" stroke-width="1.5"/></g>` },
-  { name: 'coffee', bg: 'linear-gradient(135deg,#FBF4EA,#F5EADB)', ink: '#7A5F48', accent: '#B98158', mark: '☕︎',
+  { name: 'coffee', mark: '☕︎',
     text: 'One task<br/>at a time.',
     svg: `<g class="steam" fill="none" stroke="#CDB59C" stroke-width="2.2" stroke-linecap="round"><path d="M22 22c-3-4 3-6 0-10"/><path d="M30 22c-3-4 3-6 0-10" style="animation-delay:.6s"/><path d="M38 22c-3-4 3-6 0-10" style="animation-delay:1.2s"/></g>
       <path d="M14 27h32v12a10 10 0 0 1-10 10H24a10 10 0 0 1-10-10Z" fill="#E7C7A6"/><path d="M46 31h3a5 5 0 0 1 0 10h-3" fill="none" stroke="#E7C7A6" stroke-width="3.5"/>
-      <ellipse cx="30" cy="27" rx="16" ry="3" fill="#A87B55"/><ellipse cx="30" cy="54" rx="16" ry="2.5" fill="#EADBC8"/>` },
-  { name: 'night', bg: 'linear-gradient(135deg,#F2EFFB,#E9E5F7)', ink: '#6B5E91', accent: '#9C86D6', mark: '☾',
+      <ellipse cx="30" cy="27" rx="16" ry="3" fill="#A87B55"/><ellipse cx="30" cy="54" rx="16" ry="2.5" style="fill:var(--scene-coffee-ground)"/>` },
+  { name: 'night', mark: '☾',
     text: 'Rest is part<br/>of the work.',
     svg: `<g class="bob"><path d="M36 12a18 18 0 1 0 12 30A15 15 0 0 1 36 12Z" fill="#F3D98B"/><circle cx="30" cy="34" r="2" fill="#E7C66E"/><circle cx="37" cy="41" r="1.4" fill="#E7C66E"/></g>
       <path class="twinkle" d="M14 14l1.5 3.5L19 19l-3.5 1.5L14 24l-1.5-3.5L9 19l3.5-1.5Z" fill="#B9A8EA"/>
       <path class="twinkle" style="animation-delay:.8s" d="M50 10l1 2.2 2.2.8-2.2.8-1 2.2-1-2.2-2.2-.8 2.2-.8Z" fill="#B9A8EA"/>
       <circle class="twinkle" style="animation-delay:1.4s" cx="48" cy="50" r="1.6" fill="#B9A8EA"/>` },
-  { name: 'cactus', bg: 'linear-gradient(135deg,#EEF7F0,#E5F2E9)', ink: '#4F7A5B', accent: '#E58FA8', mark: '✿',
+  { name: 'cactus', mark: '✿',
     text: 'Stay sharp,<br/>stay kind.',
     svg: `<g class="wiggle" style="transform-origin:30px 42px"><rect x="24" y="14" width="12" height="30" rx="6" fill="#7DB88A"/>
       <path d="M24 30h-4a4 4 0 0 1-4-4v-5a3 3 0 0 1 6 0v3h2" fill="#7DB88A"/><path d="M36 26h3v-4a3 3 0 0 1 6 0v6a4 4 0 0 1-4 4h-5" fill="#7DB88A"/>
       <circle cx="30" cy="13" r="3.4" fill="#F2A7BB"/><circle cx="30" cy="13" r="1.3" fill="#F6C86B"/></g>
       <path d="M18 42h24l-3 13H21Z" fill="#E7A98A"/><rect x="16" y="40" width="28" height="5" rx="2" fill="#DB957A"/>` },
-  { name: 'peaks', bg: 'linear-gradient(135deg,#FDF2EA,#FAE7DB)', ink: '#9A6650', accent: '#E58F6B', mark: '▲',
+  { name: 'peaks', mark: '▲',
     text: 'Little by little,<br/>a lot gets done.',
     svg: `<circle class="rise" cx="40" cy="22" r="7" fill="#F6B98E"/>
       <path d="M4 52l18-26 10 13 6-7 18 20Z" fill="#D9A08A"/><path d="M22 26l5 7-5-2-4 3Z" fill="#fff" opacity=".8"/>
       <path d="M22 52l14-16 20 16Z" fill="#C48370"/><path class="drift" d="M8 18h10M12 14h8" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>` },
-  { name: 'tulip', bg: 'linear-gradient(135deg,#FDF0F4,#FAE5EC)', ink: '#A05571', accent: '#E07A9B', mark: '♥',
+  { name: 'tulip', mark: '♥',
     text: 'Bloom at<br/>your own pace.',
-    svg: `<ellipse cx="30" cy="55" rx="13" ry="2.6" fill="#F3D5DF"/>
+    svg: `<ellipse cx="30" cy="55" rx="13" ry="2.6" style="fill:var(--scene-tulip-ground)"/>
       <g class="sway" style="transform-origin:30px 55px"><path d="M30 55V28" stroke="#7DB88A" stroke-width="3" stroke-linecap="round"/>
       <path d="M30 46c-8-1-12-7-12-12 7 0 11 5 12 12Z" fill="#8CC79A"/>
       <path d="M20 16c0 10 4 15 10 15s10-5 10-15l-5 4-5-7-5 7Z" fill="#F29BB5"/><path d="M30 13l-5 7 5 11 5-11Z" fill="#E77F9F"/></g>` },
@@ -230,9 +227,9 @@ function renderFooter(force = false) {
   const sc = SCENES[i];
   const pc = $('#plantCard');
   pc.dataset.scene = sc.name;
-  pc.style.background = sc.bg;
-  pc.style.setProperty('--ink', sc.ink);
-  pc.style.setProperty('--accent', sc.accent);
+  pc.style.background = `linear-gradient(135deg, var(--scene-${sc.name}-from), var(--scene-${sc.name}-to))`;
+  pc.style.setProperty('--ink', `var(--scene-${sc.name}-ink)`);
+  pc.style.setProperty('--accent', `var(--scene-${sc.name}-accent)`);
   $('#plantArt').innerHTML = `<svg viewBox="0 0 60 60" aria-hidden="true">${sc.svg}</svg>`;
   pc.querySelector('.heart').textContent = sc.mark;
   pc.classList.remove('swap'); void pc.offsetWidth; pc.classList.add('swap');
