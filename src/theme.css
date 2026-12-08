@@ -101,3 +101,95 @@
   --scene-tulip-accent: #E07A9B;
   --scene-tulip-ground: #F3D5DF;
 }
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg: #1E1D1A;
+  --panel: #262522;
+  --line: #35332F;
+  --line-soft: #2E2D29;
+  --hover: #302E2A;
+  --ink: #E8E6E1;
+  --ink-2: #B5B2AA;
+  --muted: #7D7A73;
+  --selection: #2C4266;
+
+  --green: #6DB582;
+  --green-soft: #23342A;
+  --green-line: #2F4A37;
+  --green-ring: #35503D;
+  --blue: #5B92E5;
+  --blue-soft: #1F2C3D;
+  --sel: #22303F;
+  --sel-line: #2D4058;
+  --pink: #E0708F;
+  --pink-soft: #3A2430;
+  --amber: #D6963A;
+  --amber-soft: #382D1D;
+
+  --window-edge: rgba(255, 255, 255, .06);
+  --shadow-window: 0 1px 2px rgba(0, 0, 0, .35), 0 6px 20px rgba(0, 0, 0, .45);
+  --shadow-menu: 0 10px 30px rgba(0, 0, 0, .5), 0 2px 6px rgba(0, 0, 0, .35);
+  --pill-hover-ring: rgba(255, 255, 255, .04);
+
+  --scrollbar: #45423D;
+  --check-line: #57544E;
+  --progress-track: #34322E;
+  --progress-shine: rgba(255, 255, 255, .18);
+  --count-hover: #3A3833;
+  --day-out: #57544E;
+  --plant-from: #2A2620;
+  --plant-to: #26221C;
+
+  --toast-bg: #3A3833;
+  --toast-ink: #F2F0EB;
+
+  --status-todo-bg: #33312D;
+  --status-todo-ink: #B5B2AA;
+  --status-todo-dot: #7D7A73;
+  --status-doing-bg: #1F2C3D;
+  --status-doing-ink: #7FAAEB;
+  --status-done-bg: #23342A;
+  --status-done-ink: #7CC290;
+
+  --priority-none: #5E5B55;
+
+  --tag-blue-bg: #1F2C3D;
+  --tag-blue-ink: #7FAAEB;
+  --tag-purple-bg: #2B2540;
+  --tag-purple-ink: #B39BEA;
+  --tag-green-bg: #23342A;
+  --tag-green-ink: #7CC290;
+  --tag-pink-bg: #3A2430;
+  --tag-pink-ink: #EB8DAA;
+  --tag-amber-bg: #382D1D;
+  --tag-amber-ink: #E0A54E;
+  --tag-teal-bg: #1D3434;
+  --tag-teal-ink: #5FC1C1;
+
+  --scene-sprout-from: #2A2620;
+  --scene-sprout-to: #26221C;
+  --scene-sprout-ink: #BDB3A2;
+  --scene-sprout-ground: #3A342B;
+  --scene-sunny-from: #1F2633;
+  --scene-sunny-to: #252236;
+  --scene-sunny-ink: #A4B3C9;
+  --scene-coffee-from: #2D251D;
+  --scene-coffee-to: #29211A;
+  --scene-coffee-ink: #CDAE90;
+  --scene-coffee-ground: #3E3226;
+  --scene-night-from: #241F36;
+  --scene-night-to: #1F1B30;
+  --scene-night-ink: #B9ABE3;
+  --scene-cactus-from: #1E2B22;
+  --scene-cactus-to: #1B271F;
+  --scene-cactus-ink: #93C3A0;
+  --scene-peaks-from: #31241D;
+  --scene-peaks-to: #2C1F19;
+  --scene-peaks-ink: #DDA48D;
+  --scene-tulip-from: #33212A;
+  --scene-tulip-to: #2D1C24;
+  --scene-tulip-ink: #E4A0B9;
+  --scene-tulip-ground: #4A2C38;
+}

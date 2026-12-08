@@ -397,6 +397,15 @@ body.open .detail-col { opacity: 1; transform: none; }
 .menu-item.danger { color: var(--pink); }
 .menu-item .mi-icon { width: 18px; text-align: center; }
 .menu-item .tick { margin-left: auto; color: var(--green); font-weight: 700; }
+.theme-row { cursor: default; }
+.theme-row:hover { background: none; }
+.theme-switch { margin-left: auto; display: flex; gap: 3px; }
+.theme-switch button {
+  width: 30px; height: 24px; border-radius: 7px; display: grid; place-items: center; font-size: 13px;
+  background: var(--bg); border: 1px solid var(--line-soft); transition: background .15s, border-color .15s;
+}
+.theme-switch button:hover { background: var(--hover); }
+.theme-switch button.on { background: var(--green-soft); border-color: var(--green-line); }
 .menu-sep { height: 1px; background: var(--line-soft); margin: 4px 6px; }
 .menu-label { font-size: 11px; color: var(--muted); padding: 6px 10px 3px; text-transform: uppercase; letter-spacing: .04em; }
 .emoji-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px; padding: 4px; }

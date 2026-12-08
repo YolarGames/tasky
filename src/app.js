@@ -1184,6 +1184,30 @@ function toggleDailyProgress() {
   renderDailyProgress();
 }
 
+const THEMES = [{ name: 'light', icon: '☀️' }, { name: 'dark', icon: '🌙' }];
+const systemDarkTheme = matchMedia('(prefers-color-scheme: dark)');
+const currentTheme = () => S?.theme ?? (systemDarkTheme.matches ? 'dark' : 'light');
+function applyTheme() { document.documentElement.dataset.theme = currentTheme(); }
+systemDarkTheme.addEventListener('change', applyTheme);
+applyTheme();
+
+function setTheme(theme) {
+  S.theme = theme;
+  persist();
+  applyTheme();
+}
+
+function themeMenuRow() {
+  const row = document.createElement('div');
+  row.className = 'menu-item theme-row';
+  row.innerHTML = `<span class="mi-icon">🎨</span><span>Theme</span>
+    <span class="theme-switch">${THEMES.map((t) => `<button data-pick="${t.name}">${t.icon}</button>`).join('')}</span>`;
+  const paint = () => row.querySelectorAll('[data-pick]').forEach((b) => b.classList.toggle('on', b.dataset.pick === currentTheme()));
+  row.querySelectorAll('[data-pick]').forEach((b) => b.onclick = () => { setTheme(b.dataset.pick); paint(); });
+  paint();
+  return row;
+}
+
 function toggle24HourTime() {
   S.use24HourTime = !S.use24HourTime;
   persist();
@@ -1209,6 +1233,7 @@ $('#btnMenu').onclick = async (e) => {
     { icon: '🚀', label: 'Start with Windows', checked: auto, onClick: async () => { const v = await api.setAutoStart(!auto); toast(v ? 'tasky will open when you start your laptop' : 'Won’t open at startup'); } },
     ...(S ? [{ icon: '☀️', label: 'Show daily progress', checked: S.showDailyProgress, onClick: toggleDailyProgress }] : []),
     ...(S ? [{ icon: '🕔', label: '24-hour time', checked: S.use24HourTime, onClick: toggle24HourTime }] : []),
+    ...(S ? [{ custom: themeMenuRow }] : []),
     { sep: true },
     { icon: '🧹', label: 'Clear completed in this list', onClick: clearCompleted },
     { icon: '🗂️', label: 'Change tasks folder…', onClick: changeTasksFolder },
@@ -1269,6 +1294,7 @@ function adoptData(data) {
 }
 
 function renderAll() {
+  applyTheme();
   renderGreeting();
   renderDailyProgress();
   renderFooter();
