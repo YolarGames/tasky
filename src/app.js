@@ -1125,7 +1125,7 @@ $('#btnMenu').onclick = async (e) => {
   const auto = await api.getAutoStart();
   showMenu(button, [
     { icon: '🚀', label: 'Start with Windows', checked: auto, onClick: async () => { const v = await api.setAutoStart(!auto); toast(v ? 'tasky will open when you start your laptop' : 'Won’t open at startup'); } },
-    ...(S ? [{ icon: '☀️', label: 'Daily progress', checked: S.showDailyProgress, onClick: toggleDailyProgress }] : []),
+    ...(S ? [{ icon: '☀️', label: 'Show daily progress', checked: S.showDailyProgress, onClick: toggleDailyProgress }] : []),
     { sep: true },
     { icon: '🧹', label: 'Clear completed in this list', onClick: clearCompleted },
     { icon: '🗂️', label: 'Change tasks folder…', onClick: changeTasksFolder },
