@@ -340,8 +340,7 @@ function followResizeDrag() {
   const { start, startCursorY, wa } = resizeDrag;
   const dy = screen.getCursorScreenPoint().y - startCursorY;
   const height = clamp(start.height + dy, minHeight, wa.y + wa.height - start.y);
-  const b = win.getBounds();
-  if (b.height !== height) setBounds({ ...b, height });
+  if (win.getBounds().height !== height) setBounds({ ...start, height });
 }
 
 ipcMain.on('win:resize-start', () => {
