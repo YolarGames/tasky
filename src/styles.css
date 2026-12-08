@@ -188,6 +188,7 @@ body.side-left .panes { flex-direction: row-reverse; }
   overflow-y: auto;
   margin: 10px -6px 0; padding: 0 6px 4px;
 }
+.today[hidden] + .tasks { margin-top: 0; }
 .tasks::-webkit-scrollbar, .detail-scroll::-webkit-scrollbar, .menu::-webkit-scrollbar { width: 6px; }
 .tasks::-webkit-scrollbar-thumb, .detail-scroll::-webkit-scrollbar-thumb, .menu::-webkit-scrollbar-thumb { background: #E3E0D8; border-radius: 9px; }
 

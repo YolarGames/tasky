@@ -1084,7 +1084,9 @@ const emptyListHeight = (() => {
   return h;
 })();
 const minTasksSpace = Math.max(MIN_VISIBLE_TASKS * TASK_ROW_H, emptyListHeight);
-api.setMinHeight(Math.ceil(window.innerHeight - $('#tasks').offsetHeight - plantSpace + minTasksSpace));
+const minHeightWithDailyProgress = Math.ceil(window.innerHeight - $('#tasks').offsetHeight - plantSpace + minTasksSpace);
+const dailyProgressHeight = $('.today').offsetHeight + parseFloat(getComputedStyle($('#tasks')).marginTop);
+api.setMinHeight(minHeightWithDailyProgress);
 
 function fitPlantCard() {
   const pc = $('#plantCard');
@@ -1093,6 +1095,18 @@ function fitPlantCard() {
 }
 fitPlantCard();
 window.addEventListener('resize', fitPlantCard);
+
+function renderDailyProgress() {
+  $('.today').hidden = !S.showDailyProgress;
+  api.setMinHeight(minHeightWithDailyProgress - (S.showDailyProgress ? 0 : dailyProgressHeight));
+  fitPlantCard();
+}
+
+function toggleDailyProgress() {
+  S.showDailyProgress = !S.showDailyProgress;
+  persist();
+  renderDailyProgress();
+}
 
 $('#resizeEdge').addEventListener('pointerdown', (e) => {
   e.currentTarget.setPointerCapture(e.pointerId);
@@ -1111,6 +1125,7 @@ $('#btnMenu').onclick = async (e) => {
   const auto = await api.getAutoStart();
   showMenu(button, [
     { icon: '🚀', label: 'Start with Windows', checked: auto, onClick: async () => { const v = await api.setAutoStart(!auto); toast(v ? 'tasky will open when you start your laptop' : 'Won’t open at startup'); } },
+    ...(S ? [{ icon: '☀️', label: 'Daily progress', checked: S.showDailyProgress, onClick: toggleDailyProgress }] : []),
     { sep: true },
     { icon: '🧹', label: 'Clear completed in this list', onClick: clearCompleted },
     { icon: '🗂️', label: 'Change tasks folder…', onClick: changeTasksFolder },
@@ -1162,6 +1177,7 @@ document.addEventListener('keydown', (e) => {
 function adoptData(data) {
   S = data;
   if (!cat(S.activeCat)) S.activeCat = S.categories[0].id;
+  S.showDailyProgress ??= true;
   for (const t of S.tasks) {
     if (!STATUS[t.status]) t.status = t.done ? 'done' : 'todo';
     t.done = t.status === 'done';
@@ -1170,6 +1186,7 @@ function adoptData(data) {
 
 function renderAll() {
   renderGreeting();
+  renderDailyProgress();
   renderFooter();
   renderTabs();
   renderList();
