@@ -428,8 +428,8 @@ const ICON_CHECK = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/><
 
 const STATUS = {
   todo: { label: 'To do' },
-  progress: { label: 'In progress' },
-  done: { label: 'Completed' },
+  progress: { label: 'Doing' },
+  done: { label: 'Done' },
 };
 const STATUS_RANK = { progress: 0, todo: 1 };
 const PRIORITY_RANK = { high: 0, medium: 1, low: 2, none: 3 };
@@ -483,7 +483,7 @@ function taskRow(t, i, still = false) {
     </li>`;
 }
 
-// In progress first, then To do; inside each, High → Medium → Low → none; then the order they were added.
+// Doing first, then To do; inside each, High → Medium → Low → none; then the order they were added.
 function sortActive(list) {
   return list
     .filter((t) => t.status !== 'done')
