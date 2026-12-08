@@ -17,6 +17,7 @@ const api = window.tasky || (IN_APP ? null : {
   setAutoStart: async (v) => v,
   quit: () => {},
   openData: () => {},
+  systemLocale: navigator.language,
   changeDataFolder: async () => ({ status: 'canceled' }),
   onChangeFolderRequested: () => {},
 });
@@ -97,7 +98,12 @@ const catTasks = () => S.tasks.filter((t) => t.catId === S.activeCat);
 function fmtTime(hhmm) {
   if (!hhmm) return '';
   const [h, m] = hhmm.split(':').map(Number);
+  if (S.use24HourTime) return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
   return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+}
+function systemUses24HourTime() {
+  const { hourCycle } = new Intl.DateTimeFormat(api.systemLocale, { hour: 'numeric' }).resolvedOptions();
+  return hourCycle === 'h23' || hourCycle === 'h24';
 }
 function fmtDate(iso) {
   if (!iso) return '';
@@ -813,7 +819,12 @@ function fillDetail() {
   renderPriority();
   renderTags();
   renderSubs();
-  $('#dCreated').textContent = 'Created ' + new Date(t.createdAt).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  renderCreated();
+}
+
+function renderCreated() {
+  const t = task(openId);
+  $('#dCreated').textContent = 'Created ' + new Date(t.createdAt).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: !S.use24HourTime });
 }
 
 function renderDateTime() {
@@ -941,7 +952,7 @@ function timePicker(anchor, value, onPick) {
   const slots = [];
   for (let m = 0; m < 24 * 60; m += 15) slots.push(`${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`);
   wrap.innerHTML = `
-    <div class="cal-quick">${['09:00', '12:00', '15:00', '18:00'].map((v) => `<button data-t="${v}">${fmtTime(v).replace(':00', '')}</button>`).join('')}</div>
+    <div class="cal-quick">${['09:00', '12:00', '15:00', '18:00'].map((v) => `<button data-t="${v}">${S.use24HourTime ? fmtTime(v) : fmtTime(v).replace(':00', '')}</button>`).join('')}</div>
     <div class="tp-list">${slots.map((v) => `<button class="slot ${v === value ? 'sel' : ''}" data-t="${v}">${fmtTime(v)}</button>`).join('')}</div>
     <div class="pick-foot"><button class="clear">Clear</button></div>`;
   wrap.querySelectorAll('[data-t]').forEach((b) => b.onclick = () => { closeMenu(); onPick(b.dataset.t); });
@@ -1108,6 +1119,12 @@ function toggleDailyProgress() {
   renderDailyProgress();
 }
 
+function toggle24HourTime() {
+  S.use24HourTime = !S.use24HourTime;
+  persist();
+  if (openId) { renderDateTime(); renderCreated(); }
+}
+
 $('#resizeEdge').addEventListener('pointerdown', (e) => {
   e.currentTarget.setPointerCapture(e.pointerId);
   e.currentTarget.classList.add('dragging');
@@ -1126,6 +1143,7 @@ $('#btnMenu').onclick = async (e) => {
   showMenu(button, [
     { icon: '🚀', label: 'Start with Windows', checked: auto, onClick: async () => { const v = await api.setAutoStart(!auto); toast(v ? 'tasky will open when you start your laptop' : 'Won’t open at startup'); } },
     ...(S ? [{ icon: '☀️', label: 'Show daily progress', checked: S.showDailyProgress, onClick: toggleDailyProgress }] : []),
+    ...(S ? [{ icon: '🕔', label: '24-hour time', checked: S.use24HourTime, onClick: toggle24HourTime }] : []),
     { sep: true },
     { icon: '🧹', label: 'Clear completed in this list', onClick: clearCompleted },
     { icon: '🗂️', label: 'Change tasks folder…', onClick: changeTasksFolder },
@@ -1178,6 +1196,7 @@ function adoptData(data) {
   S = data;
   if (!cat(S.activeCat)) S.activeCat = S.categories[0].id;
   S.showDailyProgress ??= true;
+  S.use24HourTime ??= systemUses24HourTime();
   for (const t of S.tasks) {
     if (!STATUS[t.status]) t.status = t.done ? 'done' : 'todo';
     t.done = t.status === 'done';

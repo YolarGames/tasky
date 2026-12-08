@@ -362,6 +362,7 @@ ipcMain.handle('win:toggle-pin', () => { setPinned(!prefs.pinned); return prefs.
 ipcMain.handle('win:get-pin', () => !!prefs.pinned);
 ipcMain.handle('app:get-autostart', () => getAutoStart());
 ipcMain.handle('app:set-autostart', (_e, on) => { setAutoStart(on); return getAutoStart(); });
+ipcMain.on('app:get-system-locale', (e) => { e.returnValue = app.getSystemLocale(); });
 ipcMain.on('app:quit', () => { app.isQuitting = true; app.quit(); });
 
 // ---------- lifecycle ----------

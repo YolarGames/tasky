@@ -22,4 +22,5 @@ contextBridge.exposeInMainWorld('tasky', {
   setAutoStart: (on) => ipcRenderer.invoke('app:set-autostart', on),
   quit: () => ipcRenderer.send('app:quit'),
   openData: () => ipcRenderer.send('app:open-data'),
+  systemLocale: ipcRenderer.sendSync('app:get-system-locale'),
 });
