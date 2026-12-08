@@ -188,8 +188,8 @@ body.side-left .panes { flex-direction: row-reverse; }
   overflow-y: auto;
   margin: 10px -6px 0; padding: 0 6px 4px;
 }
-.tasks::-webkit-scrollbar, .detail-scroll::-webkit-scrollbar { width: 6px; }
-.tasks::-webkit-scrollbar-thumb, .detail-scroll::-webkit-scrollbar-thumb { background: #E3E0D8; border-radius: 9px; }
+.tasks::-webkit-scrollbar, .detail-scroll::-webkit-scrollbar, .menu::-webkit-scrollbar { width: 6px; }
+.tasks::-webkit-scrollbar-thumb, .detail-scroll::-webkit-scrollbar-thumb, .menu::-webkit-scrollbar-thumb { background: #E3E0D8; border-radius: 9px; }
 
 .task {
   position: relative;
@@ -401,6 +401,7 @@ body.open .detail-col { opacity: 1; transform: none; }
 .menu {
   position: fixed; z-index: 50; min-width: 180px;
   -webkit-app-region: no-drag;
+  max-height: calc(100vh - 24px); overflow-y: auto;
   background: var(--panel); border-radius: 12px; padding: 5px;
   border: 1px solid var(--line);
   box-shadow: 0 10px 30px rgba(40, 30, 10, .14), 0 2px 6px rgba(40, 30, 10, .06);
