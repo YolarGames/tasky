@@ -1,12 +1,12 @@
 import { glideFromOffset, nextFrame, wait } from './animation-timing.js';
+import { formatDateForDisplay, formatHHMM, formatTimeForDisplay, padTimePart, parseHHMM, parseIsoDate, systemUses24HourTime, toIsoDate, todayIsoDate } from './date-time-format.js';
 import { api } from './desktop-bridge.js';
 import { fitTextareaHeight, restartAnimation, select } from './element-helpers.js';
 import { escapeHtml } from './html-escaping.js';
-import { DAYS_PER_WEEK, HOURS_PER_DAY, HOURS_PER_HALF_DAY, ISO_DATE_LENGTH, MINUTES_PER_HOUR, MS_PER_DAY, MS_PER_MINUTE } from './time-units.js';
+import { DAYS_PER_WEEK, HOURS_PER_DAY, HOURS_PER_HALF_DAY, MINUTES_PER_HOUR, MS_PER_DAY, MS_PER_MINUTE } from './time-units.js';
 
 const RANDOM_ID_RADIX = 36;
 const RANDOM_ID_LENGTH = 8;
-const TIME_PART_DIGITS = 2;
 const PERCENT = 100;
 const CALENDAR_CELLS = 6 * DAYS_PER_WEEK;
 
@@ -55,14 +55,7 @@ const GREETINGS = [
 ];
 const SUN_ICON = '☀️';
 
-const padTimePart = (value) => String(value).padStart(TIME_PART_DIGITS, '0');
-const parseHHMM = (hhmm) => { const [hour, minute] = hhmm.split(':').map(Number); return { hour, minute }; };
 const createId = () => Math.random().toString(RANDOM_ID_RADIX).slice(2, 2 + RANDOM_ID_LENGTH);
-const todayIsoDate = () => {
-  const now = new Date();
-  now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
-  return now.toISOString().slice(0, ISO_DATE_LENGTH);
-};
 
 const CATEGORY_ICONS = ['💼', '🏠', '📚', '🏡', '💪', '🎨', '🛒', '✈️', '💡', '🎯', '🌱', '💰', '🧘', '🎮', '🍳', '❤️', '🐾', '📝'];
 const PRIORITIES = {
@@ -74,7 +67,7 @@ const PRIORITIES = {
 const PRIORITY_ORDER = ['high', 'medium', 'low', 'none'];
 const QUICK_ADD_PRIORITIES = { high: 'high', med: 'medium', medium: 'medium', low: 'low' };
 
-let state = null;
+export let state = null;
 let openTaskId = null;
 let saveTimer = null;
 
@@ -132,30 +125,6 @@ const getCategory = (id) => state.categories.find((category) => category.id === 
 const getTask = (id) => state.tasks.find((task) => task.id === id);
 const getCurrentCategoryTasks = () => state.tasks.filter((task) => task.categoryId === state.activeCategoryId);
 const getTaskRow = (id) => document.querySelector(`.task[data-id="${id}"]`);
-
-const formatHHMM = (hour, minute) => `${padTimePart(hour)}:${padTimePart(minute)}`;
-function formatTimeForDisplay(hhmm) {
-  if (!hhmm) return '';
-  const { hour, minute } = parseHHMM(hhmm);
-  if (state.use24HourTime) return formatHHMM(hour, minute);
-  return `${hour % HOURS_PER_HALF_DAY || HOURS_PER_HALF_DAY}:${padTimePart(minute)} ${hour < HOURS_PER_HALF_DAY ? 'AM' : 'PM'}`;
-}
-function systemUses24HourTime() {
-  const { hourCycle } = new Intl.DateTimeFormat(api.systemLocale, { hour: 'numeric' }).resolvedOptions();
-  return hourCycle === 'h23' || hourCycle === 'h24';
-}
-const parseIsoDate = (isoDate) => new Date(isoDate + 'T00:00:00');
-function formatDateForDisplay(isoDate) {
-  if (!isoDate) return '';
-  const date = parseIsoDate(isoDate);
-  const today = new Date(); today.setHours(0, 0, 0, 0);
-  const daysFromToday = Math.round((date - today) / MS_PER_DAY);
-  const monthDay = date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-  if (daysFromToday === 0) return `Today, ${monthDay}`;
-  if (daysFromToday === 1) return `Tomorrow, ${monthDay}`;
-  if (daysFromToday === -1) return `Yesterday, ${monthDay}`;
-  return date.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
-}
 
 function parseQuickAddText(text) {
   let title = text.trim(), time = '', priority = 'none';
@@ -957,7 +926,6 @@ select('#detailTitle').addEventListener('keydown', (event) => {
   if (event.key === 'Enter') { event.preventDefault(); select('#detailDescription').focus(); }
 });
 
-const toIsoDate = (date) => `${date.getFullYear()}-${padTimePart(date.getMonth() + 1)}-${padTimePart(date.getDate())}`;
 function setOpenTaskDate(isoDate) { getTask(openTaskId).date = isoDate; scheduleSave(); renderDateTime(); rerenderTaskRow(openTaskId); }
 function setOpenTaskTime(hhmm) { getTask(openTaskId).time = hhmm; scheduleSave(); renderDateTime(); rerenderTaskRow(openTaskId); }
 
