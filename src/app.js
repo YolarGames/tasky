@@ -12,8 +12,9 @@ import { showTimePicker } from './pickers/time-picker.js';
 import { closeMenu, initPopupMenu, showMenu } from './popup-menu.js';
 import { renderProgressSummary } from './progress-summary.js';
 import { parseQuickAddText } from './quick-add-parser.js';
+import { EMPTY_LIST_HTML, ICON_CHECK, ICON_CLOSE, endTaskDrag, fadeOutRow, getDraggedTask, getTaskRow, initTaskListView, renderTaskList, rerenderTaskRow, scheduleResort, statusPillHtml } from './task-list-view.js';
 import { showPriorityMenu, showStatusMenu, showTaskMenu } from './task-menus.js';
-import { PRIORITIES, STATUSES, adoptData, categoryIndex, createId, createSampleData, enableSaving, getCategory, getCurrentCategoryTasks, getTask, priorityOf, saveNow, scheduleSave, state } from './task-store.js';
+import { PRIORITIES, adoptData, categoryIndex, createId, createSampleData, enableSaving, getCategory, getTask, priorityOf, saveNow, scheduleSave, state } from './task-store.js';
 import { showToast } from './toast.js';
 import { refreshAfterChange, refreshTabsAfterChange } from './view-refresh.js';
 
@@ -21,27 +22,21 @@ const CLOCK_REFRESH_MS = 60_000;
 const LOAD_ATTEMPTS = 6;
 const LOAD_RETRY_BACKOFF_MS = 500;
 const TOAST_TITLE_MAX_CHARS = 28;
-const ROW_LEAVE_MS = 260;
 const DETAIL_CLOSE_MS = 200;
 const DETAIL_SWAP_OPACITY = 0.4;
 const RESORT_DELAY_AFTER_DONE_MS = 650;
 const RESORT_DELAY_AFTER_UNDONE_MS = 200;
 const RESORT_DELAY_AFTER_CHANGE_MS = 150;
 const TAB_GLIDE_MS = 380;
-const ROW_GLIDE_MS = 420;
 const TAB_EDGE_SCROLL_ZONE_PX = 30;
 const TAB_EDGE_SCROLL_STEP_PX = 8;
 const NEW_LIST_ICON_OFFSET = 4;
 
 const CATEGORY_ICONS = ['💼', '🏠', '📚', '🏡', '💪', '🎨', '🛒', '✈️', '💡', '🎯', '🌱', '💰', '🧘', '🎮', '🍳', '❤️', '🐾', '📝'];
 
-let openTaskId = null;
+export let openTaskId = null;
 
 window.addEventListener('beforeunload', saveNow);
-
-const getTaskRow = (id) => document.querySelector(`.task[data-id="${id}"]`);
-
-const EMPTY_LIST_HTML = `<li class="empty"><span class="empty-icon">🌱</span>Nothing here yet.<br/>Add your first task below.</li>`;
 
 export function renderTabs() {
   const tabs = select('#tabs');
@@ -77,7 +72,7 @@ function moveCategory(id, targetIndex) {
 let draggedCategoryId = null;
 const tabsElement = select('#tabs');
 const clearTabDropMarks = () => tabsElement.querySelectorAll('.tab').forEach((tab) => tab.classList.remove('drop-before', 'drop-after', 'dragging'));
-const clearTabDropIntoMarks = () => tabsElement.querySelectorAll('.tab.drop-into').forEach((tab) => tab.classList.remove('drop-into'));
+export const clearTabDropIntoMarks = () => tabsElement.querySelectorAll('.tab.drop-into').forEach((tab) => tab.classList.remove('drop-into'));
 const isInRightHalf = (event, element) => { const rect = element.getBoundingClientRect(); return event.clientX >= rect.left + rect.width / 2; };
 tabsElement.addEventListener('dragstart', (event) => {
   const tab = event.target.closest('.tab[data-id]'); if (!tab) return;
@@ -215,14 +210,6 @@ function deleteCategory(id) {
   });
 }
 
-const ICON_SUBTASKS = '<svg viewBox="0 0 24 24"><path d="M5 12l4 4 10-10"/></svg>';
-const ICON_NOTES = '<svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z M14 3v5h5 M9 13h7 M9 17h5"/></svg>';
-const ICON_CLOSE = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
-const ICON_CHECK = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
-
-const STATUS_RANK = { progress: 0, todo: 1 };
-const PRIORITY_RANK = { high: 0, medium: 1, low: 2, none: 3 };
-
 function moveTaskToEnd(task) {
   state.tasks.splice(state.tasks.indexOf(task), 1);
   state.tasks.push(task);
@@ -234,153 +221,6 @@ function setTaskStatus(task, status) {
   task.done = status === 'done';
   task.doneAt = task.done ? Date.now() : null;
   moveTaskToEnd(task);
-}
-
-function statusPillHtml(status, extraClass = '') {
-  return `<button class="status-pill status-${status} ${extraClass}"><span class="status-dot"></span>${STATUSES[status].label}</button>`;
-}
-
-function taskRowHtml(task, rowIndex, skipEnterAnimation = false) {
-  const completedSubtasks = task.subtasks.filter((subtask) => subtask.done).length;
-  const metaItems = [];
-  if (task.priority && task.priority !== 'none') metaItems.push(`<span class="meta-item"><span class="priority-dot" style="background:${PRIORITIES[task.priority].color}"></span>${PRIORITIES[task.priority].label}</span>`);
-  if (task.subtasks.length) metaItems.push(`<span class="meta-item">${ICON_SUBTASKS}${completedSubtasks}/${task.subtasks.length}</span>`);
-  if (task.notes || task.description) metaItems.push(`<span class="meta-item">${ICON_NOTES}</span>`);
-  const shownDate = task.date && task.date !== todayIsoDate() ? formatDateForDisplay(task.date) : '';
-  const when = [shownDate, formatTimeForDisplay(task.time)].filter(Boolean).join(', ');
-  if (when) metaItems.push(`<span class="meta-item">${escapeHtml(when)}</span>`);
-  return `
-    <li class="task ${task.status === 'done' ? 'done' : ''} ${task.id === openTaskId ? 'selected' : ''} ${skipEnterAnimation ? 'no-enter-animation' : ''}" data-id="${task.id}" draggable="true" style="--row-index:${rowIndex}">
-      <button class="checkbox" title="Complete">${ICON_CHECK}</button>
-      <div class="task-body">
-        <div class="task-title">${escapeHtml(task.title)}</div>
-        <div class="task-meta">${metaItems.join('')}</div>
-      </div>
-      ${statusPillHtml(task.status)}
-      <button class="delete-button" title="Delete">${ICON_CLOSE}</button>
-    </li>`;
-}
-
-function sortOpenTasks(tasks) {
-  return tasks
-    .filter((task) => task.status !== 'done')
-    .map((task, addedOrder) => [task, addedOrder])
-    .sort(([first, firstOrder], [second, secondOrder]) =>
-      STATUS_RANK[first.status] - STATUS_RANK[second.status] ||
-      PRIORITY_RANK[priorityOf(first)] - PRIORITY_RANK[priorityOf(second)] ||
-      firstOrder - secondOrder)
-    .map(([task]) => task);
-}
-
-function measureRowTops() {
-  const rowTops = new Map();
-  document.querySelectorAll('#taskList .task').forEach((row) => rowTops.set(row.dataset.id, row.getBoundingClientRect().top));
-  return rowTops;
-}
-
-function glideRowsFrom(previousRowTops) {
-  document.querySelectorAll('#taskList .task').forEach((row) => {
-    const previousTop = previousRowTops.get(row.dataset.id);
-    if (previousTop == null) { row.classList.remove('no-enter-animation'); return; }
-    const offsetY = previousTop - row.getBoundingClientRect().top;
-    glideFromOffset(row, 'Y', offsetY, ROW_GLIDE_MS);
-  });
-}
-
-export function renderTaskList({ animate = false } = {}) {
-  const list = select('#taskList');
-  const categoryTasks = getCurrentCategoryTasks();
-  if (!categoryTasks.length) {
-    list.innerHTML = EMPTY_LIST_HTML;
-    return;
-  }
-  const previousRowTops = animate ? measureRowTops() : null;
-  const openTasks = sortOpenTasks(categoryTasks);
-  const completedTasks = categoryTasks.filter((task) => task.status === 'done').sort((first, second) => (second.doneAt || 0) - (first.doneAt || 0));
-
-  let html = openTasks.length
-    ? openTasks.map((task, rowIndex) => taskRowHtml(task, rowIndex, animate)).join('')
-    : `<li class="empty small"><span class="empty-icon">🌸</span>All caught up!</li>`;
-  if (completedTasks.length) {
-    html += `<li class="completed-toggle ${state.showDone ? 'open' : ''}"><button id="completedToggle">
-      <svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>Completed<span class="completed-count">${completedTasks.length}</span></button></li>`;
-    if (state.showDone) html += completedTasks.map((task, rowIndex) => taskRowHtml(task, rowIndex, animate)).join('');
-  }
-  list.innerHTML = html;
-  if (previousRowTops) glideRowsFrom(previousRowTops);
-}
-
-function fadeOutRow(row, afterFade) {
-  row.style.height = row.offsetHeight + 'px';
-  row.classList.add('leaving');
-  setTimeout(afterFade, ROW_LEAVE_MS);
-}
-
-let resortTimer;
-function scheduleResort(taskId, delay = 0) {
-  clearTimeout(resortTimer);
-  resortTimer = setTimeout(() => {
-    const task = getTask(taskId);
-    const row = getTaskRow(taskId);
-    const rowWillBeHidden = task && row && task.status === 'done' && !state.showDone;
-    if (rowWillBeHidden) fadeOutRow(row, () => renderTaskList({ animate: true }));
-    else renderTaskList({ animate: true });
-  }, delay);
-}
-
-function rerenderTaskRow(taskId) {
-  const task = getTask(taskId);
-  const row = getTaskRow(taskId);
-  if (!task || !row) return;
-  const template = document.createElement('div');
-  template.innerHTML = taskRowHtml(task, 0, true).trim();
-  row.replaceWith(template.firstChild);
-}
-
-const taskListElement = select('#taskList');
-
-taskListElement.addEventListener('click', (event) => {
-  if (event.target.closest('#completedToggle')) {
-    state.showDone = !state.showDone;
-    return refreshAfterChange({ animateList: true });
-  }
-  const row = event.target.closest('.task');
-  if (!row) return;
-  const taskId = row.dataset.id;
-  if (event.target.closest('.checkbox')) return toggleTaskDone(taskId, row);
-  if (event.target.closest('.delete-button')) return deleteTask(taskId);
-  const statusPill = event.target.closest('.status-pill');
-  if (statusPill) return showStatusMenu(statusPill, getTask(taskId));
-  if (openTaskId === taskId) closeDetail();
-  else openDetail(taskId);
-});
-taskListElement.addEventListener('contextmenu', (event) => {
-  const row = event.target.closest('.task');
-  if (!row) return;
-  event.preventDefault();
-  showTaskMenu(row.dataset.id, { x: event.clientX, y: event.clientY });
-});
-
-const canReorderOnto = (dragged, target) =>
-  target !== dragged &&
-  dragged.status !== 'done' &&
-  target.status === dragged.status &&
-  priorityOf(target) === priorityOf(dragged);
-
-let taskRowReordering = null;
-const getDraggedTask = () => taskRowReordering.getDraggedItem();
-const endTaskDrag = () => taskRowReordering.endDrag();
-
-function enableTaskRowReordering() {
-  taskRowReordering = enableRowReordering({
-    list: taskListElement,
-    rowSelector: '.task',
-    getItems: () => state.tasks,
-    findItem: getTask,
-    canReorder: canReorderOnto,
-    onReorder: () => refreshAfterChange({ animateList: true }),
-    onDragEnd: clearTabDropIntoMarks,
-  });
 }
 
 export function changeTaskStatus(taskId, status) {
@@ -402,7 +242,7 @@ function onStatusChanged(taskId, status, wasDone) {
   scheduleResort(taskId, status === 'done' ? RESORT_DELAY_AFTER_DONE_MS : RESORT_DELAY_AFTER_CHANGE_MS);
 }
 
-function toggleTaskDone(taskId, row) {
+export function toggleTaskDone(taskId, row) {
   const task = getTask(taskId);
   setTaskStatus(task, task.status === 'done' ? 'todo' : 'done');
   scheduleSave();
@@ -498,7 +338,7 @@ export async function openDetail(taskId) {
   if (task && task.title === '') select('#detailTitle').focus();
 }
 
-async function closeDetail() {
+export async function closeDetail() {
   if (!openTaskId && !document.body.classList.contains('expanded')) return;
   openTaskId = null;
   document.querySelectorAll('.task.selected').forEach((row) => row.classList.remove('selected'));
@@ -896,7 +736,7 @@ function waitForFolder(folder) {
   if (!api) return;
   initPopupMenu();
   initDailyScenes();
-  enableTaskRowReordering();
+  initTaskListView();
   enableSubtaskRowReordering();
   renderPinButton(await api.isPinned());
   let result = { status: 'error' };
