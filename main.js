@@ -3,6 +3,7 @@ const path = require('path');
 const fs = require('fs');
 const { userDataPath } = require('./main/user-data-folder');
 const { log } = require('./main/activity-log');
+const { TEMP_SUFFIX, toJson, withRetries, writeFileAtomically } = require('./main/file-writing');
 
 const COLLAPSED_WIDTH = 400;
 const EXPANDED_WIDTH = 780;
@@ -17,11 +18,7 @@ const RESIZE_FOLLOW_INTERVAL_MS = 16;
 const BRIDGE_RELOAD_ATTEMPTS = 5;
 const BRIDGE_RELOAD_BACKOFF_MS = 400;
 
-const FILE_RETRY_ATTEMPTS = 8;
 const READ_RETRY_ATTEMPTS = 6;
-const RENAME_RETRY_ATTEMPTS = 5;
-const FILE_RETRY_BACKOFF_MS = 120;
-const JSON_INDENT = 2;
 const ISO_DATE_LENGTH = 10;
 const DAILY_BACKUPS_KEPT = 7;
 
@@ -30,7 +27,6 @@ const BACKUP_FILE_NAME = 'tasky.bak.json';
 const BACKUPS_FOLDER_NAME = 'backups';
 const DAILY_BACKUP_PREFIX = 'tasky-';
 const PREFERENCES_FILE_NAME = 'window.json';
-const TEMP_SUFFIX = '.tmp';
 
 let mainWindow = null;
 let tray = null;
@@ -43,33 +39,12 @@ let resizeDrag = null;
 
 const getDataFolder = () => preferences.dataDir || app.getPath('userData');
 const dataFolderPath = (fileName) => path.join(getDataFolder(), fileName);
-const blockFor = (milliseconds) => Atomics.wait(new Int32Array(new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT)), 0, 0, milliseconds);
-const toJson = (data) => JSON.stringify(data, null, JSON_INDENT);
 const isTaskData = (data) => data && Array.isArray(data.categories) && Array.isArray(data.tasks);
-
-function withRetries(operation, label, attempts = FILE_RETRY_ATTEMPTS) {
-  for (let attempt = 1; ; attempt++) {
-    try { return operation(); } catch (error) {
-      if (attempt >= attempts) { log(label, 'FAILED:', error.code || '', error.message); throw error; }
-      blockFor(FILE_RETRY_BACKOFF_MS * attempt);
-    }
-  }
-}
 
 function readUserJson(fileName, fallback) {
   try { return JSON.parse(fs.readFileSync(userDataPath(fileName), 'utf8')); } catch { return fallback; }
 }
 
-function writeFileAtomically(file, text) {
-  const tempFile = file + TEMP_SUFFIX;
-  withRetries(() => fs.writeFileSync(tempFile, text), 'write tmp ' + path.basename(file));
-  try {
-    withRetries(() => fs.renameSync(tempFile, file), 'rename ' + path.basename(file), RENAME_RETRY_ATTEMPTS);
-  } catch {
-    withRetries(() => fs.writeFileSync(file, text), 'direct write ' + path.basename(file));
-    try { fs.unlinkSync(tempFile); } catch {}
-  }
-}
 function writeUserJson(fileName, data) {
   writeFileAtomically(userDataPath(fileName), toJson(data));
 }
