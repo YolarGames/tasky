@@ -36,4 +36,5 @@ input, textarea { font: inherit; color: inherit; background: none; border: 0; ou
   flex: 1; height: 28px; border-radius: 8px; font-size: 12px; font-weight: 500; color: var(--text-secondary);
   background: var(--background); border: 1px solid var(--border-subtle); transition: background .15s, transform .15s var(--spring), color .15s;
 }
+
 .quick-picks button:hover, .empty-actions button:hover { background: var(--green-background); color: var(--text); transform: translateY(-1px); }
