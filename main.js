@@ -5,6 +5,7 @@ const { log } = require('./main/activity-log');
 const { TEMP_SUFFIX, toJson, withRetries, writeFileAtomically } = require('./main/file-writing');
 const { preferences, savePreferences } = require('./main/preferences');
 const { saveLastSavedData, registerTaskStorageIpc } = require('./main/task-storage');
+const { getAutoStart, setAutoStart, enableAutoStartOnFirstLaunch } = require('./main/auto-start');
 
 const COLLAPSED_WIDTH = 400;
 const EXPANDED_WIDTH = 780;
@@ -27,20 +28,6 @@ let isMini = false;
 let fullHeight = DEFAULT_HEIGHT;
 let minHeight = 0;
 let resizeDrag = null;
-
-function loginItemOptions() {
-  return app.isPackaged ? {} : { path: process.execPath, args: [path.resolve(__dirname)] };
-}
-function getAutoStart() {
-  return app.getLoginItemSettings(loginItemOptions()).openAtLogin;
-}
-function setAutoStart(enabled) {
-  app.setLoginItemSettings({ ...loginItemOptions(), openAtLogin: enabled });
-  preferences.autoStart = enabled;
-  preferences.autoStartExe = process.execPath;
-  savePreferences();
-  buildTrayMenu();
-}
 
 function appIcon(size) {
   return nativeImage.createFromPath(path.join(__dirname, 'build', 'icon.png')).resize({ width: size, height: size, quality: 'best' });
@@ -149,7 +136,7 @@ function buildTrayMenu() {
     { label: 'Show tasky', click: showAndFocus },
     { label: 'Hide', click: () => mainWindow.hide() },
     { type: 'separator' },
-    { label: 'Start with Windows', type: 'checkbox', checked: getAutoStart(), click: (menuItem) => setAutoStart(menuItem.checked) },
+    { label: 'Start with Windows', type: 'checkbox', checked: getAutoStart(), click: (menuItem) => { setAutoStart(menuItem.checked); buildTrayMenu(); } },
     { label: 'Always on top', type: 'checkbox', checked: !!preferences.pinned, click: (menuItem) => setPinned(menuItem.checked) },
     { label: 'Change tasks folder…', click: () => { showAndFocus(); mainWindow.webContents.send('data:change-folder-requested'); } },
     { label: 'Reset position', click: resetPosition },
@@ -243,7 +230,7 @@ ipcMain.on('win:hide', () => mainWindow.hide());
 ipcMain.handle('win:toggle-pin', () => { setPinned(!preferences.pinned); return preferences.pinned; });
 ipcMain.handle('win:get-pin', () => !!preferences.pinned);
 ipcMain.handle('app:get-autostart', () => getAutoStart());
-ipcMain.handle('app:set-autostart', (_event, enabled) => { setAutoStart(enabled); return getAutoStart(); });
+ipcMain.handle('app:set-autostart', (_event, enabled) => { setAutoStart(enabled); buildTrayMenu(); return getAutoStart(); });
 ipcMain.on('app:get-system-locale', (event) => { event.returnValue = app.getSystemLocale(); });
 ipcMain.on('app:quit', quitApp);
 
@@ -257,14 +244,7 @@ if (!app.requestSingleInstanceLock()) {
 
     log('start', app.getVersion(), app.isPackaged ? 'installed' : 'dev', process.execPath);
 
-    const isFirstLaunch = !preferences.autoStartInit;
-    const movedFromDevToInstalled = preferences.autoStart !== false && preferences.autoStartExe !== process.execPath && app.isPackaged;
-    if (isFirstLaunch) {
-      preferences.autoStartInit = true;
-      setAutoStart(true);
-    } else if (movedFromDevToInstalled) {
-      setAutoStart(true);
-    }
+    enableAutoStartOnFirstLaunch();
 
     registerTaskStorageIpc();
     createWindow();
