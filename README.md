@@ -118,7 +118,7 @@ Everything is saved to `tasky.json` in your tasks folder as you go (writes are d
 tasky is a standard three-part Electron app.
 
 ```
- ┌────────────────────────── main.js (main process) ──────────────────────────┐
+ ┌────────────────────── main.js + main/ (main process) ──────────────────────┐
  │  BrowserWindow (frameless, transparent)   Tray + menu   Alt+Shift+T hotkey │
  │  Window sizing: collapsed 400px / expanded 780px / mini 78px tall          │
  │  Persistence: tasky.json, backups/ (tasks folder); window.json, tasky.log  │
@@ -130,14 +130,14 @@ tasky is a standard three-part Electron app.
  │  setMini, togglePin, getAutoStart, setAutoStart, openDataFolder, quit, ...}│
  └──────────────▲─────────────────────────────────────────────────────────────┘
                 │
- ┌──────────────┴──────── src/ (renderer: index.html, app.js, styles.css) ────┐
+ ┌──────────────┴─────── src/ (renderer: index.html, ES modules, styles/) ────┐
  │  state { version, activeCategoryId, categories[], tasks[] }                │
  │  Tabs, task list, detail panel, menus, pickers, toasts, footer scenes      │
  │  scheduleSave() → debounced window.tasky.save(state)                       │
  └────────────────────────────────────────────────────────────────────────────┘
 ```
 
-**Main process (`main.js`)**
+**Main process (`main.js` and `main/`)** — `main.js` only runs the start-up sequence; each concern lives in its own module under `main/`.
 - Creates the widget window with `contextIsolation: true` and `nodeIntegration: false`, and resizes it as the detail panel opens (to the right if it fits on that screen, otherwise to the left) and in mini mode.
 - Owns all file access. Writes go to a `.tmp` file and are renamed into place; every file operation is retried with backoff because antivirus or indexing can briefly lock files right after Windows sign-in. If the rename stays blocked it falls back to writing in place.
 - Validates data before saving (it must contain `categories` and `tasks` arrays) and rejects anything else.
@@ -147,7 +147,7 @@ tasky is a standard three-part Electron app.
 
 **Preload (`preload.js`)** exposes a minimal `window.tasky` API over IPC; the renderer has no Node access.
 
-**Renderer (`src/app.js`)** holds the whole app state in one object, renders it with template strings, and calls `scheduleSave()` after every change. Task rows animate into their new sorted positions. When opened in a normal browser (outside Electron) it falls back to `localStorage`, which is handy for previewing UI changes: run `npm run preview`.
+**Renderer (`src/`)** is split into ES modules, one per feature; `startup.js` loads the data and initialises them. `task-store.js` holds the whole app state in one object; the views render it with template strings and call `scheduleSave()` after every change. Task rows animate into their new sorted positions. When opened in a normal browser (outside Electron) it falls back to `localStorage`, which is handy for previewing UI changes: run `npm run preview`.
 
 **Data model** (`tasky.json`):
 
@@ -185,7 +185,7 @@ Build your own installer:
 npm run dist        # → dist/tasky-Setup-x.x.x.exe  (electron-builder, NSIS, x64)
 ```
 
-Make it your own: the code is short and readable on purpose. Fork it, re-theme it (colours live in `src/styles.css`), add your own footer scenes (the `SCENES` array in `src/app.js`), or strip out anything you don't need.
+Make it your own: the code is short and readable on purpose. Fork it, re-theme it (colours live in `src/styles/theme.css`), add your own footer scenes (the `SCENES` array in `src/daily-scenes.js`), or strip out anything you don't need.
 
 ### Tech stack
 
@@ -200,11 +200,29 @@ Make it your own: the code is short and readable on purpose. Fork it, re-theme i
 
 | Path | What it is |
 |---|---|
-| `main.js` | Main process: window, tray, global shortcut, auto-start, IPC handlers, file persistence and backups |
+| `main.js` | Main process start-up: single-instance lock, IPC registration, window, tray, global shortcut |
+| `main/widget-window.js` | The widget window: position, expand/collapse, mini mode, resizing, pinning, `win:*` IPC |
+| `main/task-storage.js` | Loading, saving, backups and changing the tasks folder, `data:*` IPC |
+| `main/tray-menu.js` | Tray icon and its menu |
+| `main/auto-start.js` | Start with Windows |
+| `main/preferences.js` | Window and app preferences (`window.json`) |
+| `main/file-writing.js` | Retried, atomic file writes |
+| `main/activity-log.js` | `tasky.log` |
+| `main/app-icon.js`, `main/project-root.js`, `main/user-data-folder.js` | Shared paths and the icon loader |
 | `preload.js` | Context bridge exposing the `window.tasky` API to the UI |
 | `src/index.html` | Widget markup: header, tabs, task list, add box, detail panel, footer |
-| `src/app.js` | All UI logic: state, rendering, sorting, quick-add parsing, menus, date/time pickers, footer scenes |
-| `src/styles.css` | Styles and animations |
+| `src/startup.js` | Loads the tasks (or waits for the tasks folder) and starts every feature |
+| `src/task-store.js` | App state, ids, statuses, priorities and debounced saving |
+| `src/task-list-view.js`, `src/task-actions.js`, `src/task-menus.js` | Task rows and sorting, what you can do to a task, and its menus |
+| `src/task-detail-panel.js`, `src/subtask-list.js` | The detail panel and its subtasks |
+| `src/category-tabs.js` | The list tabs |
+| `src/pickers/` | Date and time pickers |
+| `src/window-controls.js`, `src/settings-menu.js`, `src/keyboard-shortcuts.js`, `src/theme.js` | Header buttons, the ⋯ menu, shortcuts and light/dark theme |
+| `src/greeting.js`, `src/progress-summary.js`, `src/daily-scenes.js`, `src/celebration-effects.js` | Daily progress, footer scenes and completion effects |
+| `src/desktop-bridge.js` | `window.tasky`, or a `localStorage` stand-in in the browser preview |
+| Other `src/*.js` | Small shared helpers: dates and times, quick-add parsing, popup menu, toast, list reordering, animation timing, HTML escaping |
+| `src/styles/` | `theme.css` (colours), `base.css`, and one stylesheet per feature |
+| `scripts/preview-server.js` | Local server behind `npm run preview` |
 | `build/icon.png` | App, tray and installer icon |
 | `package.json` | Scripts, dev dependencies and electron-builder config |
 | `LICENSE` | GPL-3.0 licence text |
@@ -227,7 +245,7 @@ App settings always stay in the app's data folder (`%APPDATA%\tasky\`):
 | `window.json` | Widget position, pin state, auto-start preference and the chosen tasks folder |
 | `tasky.log` | Start-up and save diagnostics |
 
-Build settings live in the `build` section of `package.json` (app ID `com.tasky.widget`, NSIS one-click, per-user, app data kept on uninstall, installer name `tasky-Setup-${version}.exe`). Window sizes are constants at the top of `main.js` (`COLLAPSED_W`, `EXPANDED_W`, `MINI_H`, `MARGIN`).
+Build settings live in the `build` section of `package.json` (app ID `com.tasky.widget`, NSIS one-click, per-user, app data kept on uninstall, installer name `tasky-Setup-${version}.exe`). Window sizes are constants at the top of `main/widget-window.js` (`COLLAPSED_WIDTH`, `EXPANDED_WIDTH`, `MINI_HEIGHT`, `SCREEN_MARGIN`).
 
 ## 🗺️ Roadmap
 
