@@ -3,6 +3,7 @@ import { formatDateForDisplay, formatHHMM, formatTimeForDisplay, padTimePart, pa
 import { api } from './desktop-bridge.js';
 import { fitTextareaHeight, restartAnimation, select } from './element-helpers.js';
 import { escapeHtml } from './html-escaping.js';
+import { parseQuickAddText } from './quick-add-parser.js';
 import { DAYS_PER_WEEK, HOURS_PER_DAY, HOURS_PER_HALF_DAY, MINUTES_PER_HOUR, MS_PER_DAY, MS_PER_MINUTE } from './time-units.js';
 
 const RANDOM_ID_RADIX = 36;
@@ -65,7 +66,6 @@ const PRIORITIES = {
   none: { label: 'None', color: 'var(--priority-none)' },
 };
 const PRIORITY_ORDER = ['high', 'medium', 'low', 'none'];
-const QUICK_ADD_PRIORITIES = { high: 'high', med: 'medium', medium: 'medium', low: 'low' };
 
 export let state = null;
 let openTaskId = null;
@@ -125,26 +125,6 @@ const getCategory = (id) => state.categories.find((category) => category.id === 
 const getTask = (id) => state.tasks.find((task) => task.id === id);
 const getCurrentCategoryTasks = () => state.tasks.filter((task) => task.categoryId === state.activeCategoryId);
 const getTaskRow = (id) => document.querySelector(`.task[data-id="${id}"]`);
-
-function parseQuickAddText(text) {
-  let title = text.trim(), time = '', priority = 'none';
-  const priorityMatch = title.match(/\s!(high|med|medium|low)\b/i);
-  if (priorityMatch) {
-    priority = QUICK_ADD_PRIORITIES[priorityMatch[1].toLowerCase()];
-    title = title.replace(priorityMatch[0], '');
-  }
-  const timeMatch = title.match(/\s+(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)\s*$/i) || title.match(/\s+(?:at\s+)?([01]?\d|2[0-3]):([0-5]\d)\s*$/);
-  if (timeMatch) {
-    const [, hourText, minuteText, meridiemText] = timeMatch;
-    let hour = +hourText;
-    const minute = minuteText ? +minuteText : 0;
-    const meridiem = meridiemText?.toLowerCase();
-    if (meridiem === 'pm' && hour < HOURS_PER_HALF_DAY) hour += HOURS_PER_HALF_DAY;
-    if (meridiem === 'am' && hour === HOURS_PER_HALF_DAY) hour = 0;
-    if (hour < HOURS_PER_DAY && minute < MINUTES_PER_HOUR) { time = formatHHMM(hour, minute); title = title.slice(0, timeMatch.index); }
-  }
-  return { title: title.trim() || text.trim(), time, priority };
-}
 
 function renderGreeting() {
   const hour = new Date().getHours();
