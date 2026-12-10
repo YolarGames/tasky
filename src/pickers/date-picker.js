@@ -1,0 +1,50 @@
+import { parseIsoDate, toIsoDate, todayIsoDate } from '../date-time-format.js';
+import { closeMenu, showMenu } from '../popup-menu.js';
+import { DAYS_PER_WEEK } from '../time-units.js';
+
+const CALENDAR_CELLS = 6 * DAYS_PER_WEEK;
+const WEEKDAY_LABELS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+export function showDatePicker(anchor, selectedIsoDate, onPick) {
+  const shownMonth = selectedIsoDate ? parseIsoDate(selectedIsoDate) : new Date();
+  shownMonth.setDate(1);
+  const container = document.createElement('div');
+  container.className = 'calendar';
+  const today = todayIsoDate();
+  const isoDateInDays = (days) => { const date = new Date(); date.setDate(date.getDate() + days); return toIsoDate(date); };
+  const draw = (monthStep = 0) => {
+    const firstCell = new Date(shownMonth); firstCell.setDate(1 - firstCell.getDay());
+    let cellsHtml = '';
+    for (let cellIndex = 0; cellIndex < CALENDAR_CELLS; cellIndex++) {
+      const date = new Date(firstCell); date.setDate(firstCell.getDate() + cellIndex);
+      const isoDate = toIsoDate(date);
+      const cellClasses = [
+        date.getMonth() !== shownMonth.getMonth() && 'outside-month',
+        isoDate === today && 'is-today',
+        isoDate === selectedIsoDate && 'selected',
+      ].filter(Boolean).join(' ');
+      cellsHtml += `<button class="picker-cell ${cellClasses}" data-date="${isoDate}">${date.getDate()}</button>`;
+    }
+    const slideClass = monthStep < 0 ? 'from-left' : monthStep > 0 ? 'from-right' : '';
+    container.innerHTML = `
+      <div class="quick-picks">
+        <button data-date="${isoDateInDays(0)}">Today</button><button data-date="${isoDateInDays(1)}">Tomorrow</button><button data-date="${isoDateInDays(DAYS_PER_WEEK)}">Next week</button>
+      </div>
+      <div class="calendar-header">
+        <span>${shownMonth.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</span>
+        <div><button class="month-nav" data-month-step="-1">‹</button><button class="month-nav" data-month-step="1">›</button></div>
+      </div>
+      <div class="calendar-grid ${slideClass}">
+        ${WEEKDAY_LABELS.map((weekday) => `<span class="weekday">${weekday}</span>`).join('')}${cellsHtml}
+      </div>
+      <div class="picker-footer"><button class="clear-button">Clear</button></div>`;
+    container.querySelectorAll('[data-date]').forEach((button) => button.onclick = () => { closeMenu(); onPick(button.dataset.date); });
+    container.querySelectorAll('[data-month-step]').forEach((button) => button.onclick = () => {
+      const step = +button.dataset.monthStep;
+      shownMonth.setMonth(shownMonth.getMonth() + step);
+      draw(step);
+    });
+    container.querySelector('.clear-button').onclick = () => { closeMenu(); onPick(''); };
+  };
+  draw();
+  showMenu(anchor, [{ custom: () => container }]);
+}

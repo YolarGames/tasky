@@ -1,19 +1,18 @@
 import { glideFromOffset, nextFrame, wait } from './animation-timing.js';
 import { popCheckbox } from './celebration-effects.js';
 import { initDailyScenes, renderScene } from './daily-scenes.js';
-import { formatDateForDisplay, formatHHMM, formatTimeForDisplay, padTimePart, parseHHMM, parseIsoDate, toIsoDate, todayIsoDate } from './date-time-format.js';
+import { formatDateForDisplay, formatHHMM, formatTimeForDisplay, padTimePart, parseHHMM, todayIsoDate } from './date-time-format.js';
 import { api } from './desktop-bridge.js';
 import { fitTextareaHeight, select } from './element-helpers.js';
 import { renderGreeting } from './greeting.js';
 import { escapeHtml } from './html-escaping.js';
+import { showDatePicker } from './pickers/date-picker.js';
 import { closeMenu, initPopupMenu, showMenu } from './popup-menu.js';
 import { renderProgressSummary } from './progress-summary.js';
 import { parseQuickAddText } from './quick-add-parser.js';
 import { PRIORITIES, PRIORITY_ORDER, STATUSES, STATUS_ORDER, adoptData, categoryIndex, createId, createSampleData, enableSaving, getCategory, getCurrentCategoryTasks, getTask, priorityOf, saveNow, scheduleSave, state } from './task-store.js';
-import { DAYS_PER_WEEK, HOURS_PER_DAY, HOURS_PER_HALF_DAY, MINUTES_PER_HOUR } from './time-units.js';
+import { HOURS_PER_DAY, HOURS_PER_HALF_DAY, MINUTES_PER_HOUR } from './time-units.js';
 import { showToast } from './toast.js';
-
-const CALENDAR_CELLS = 6 * DAYS_PER_WEEK;
 
 const CLOCK_REFRESH_MS = 60_000;
 const LOAD_ATTEMPTS = 6;
@@ -683,53 +682,6 @@ select('#detailTitle').addEventListener('keydown', (event) => {
 
 function setOpenTaskDate(isoDate) { getTask(openTaskId).date = isoDate; scheduleSave(); renderDateTime(); rerenderTaskRow(openTaskId); }
 function setOpenTaskTime(hhmm) { getTask(openTaskId).time = hhmm; scheduleSave(); renderDateTime(); rerenderTaskRow(openTaskId); }
-
-const WEEKDAY_LABELS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
-
-function showDatePicker(anchor, selectedIsoDate, onPick) {
-  const shownMonth = selectedIsoDate ? parseIsoDate(selectedIsoDate) : new Date();
-  shownMonth.setDate(1);
-  const container = document.createElement('div');
-  container.className = 'calendar';
-  const today = todayIsoDate();
-  const isoDateInDays = (days) => { const date = new Date(); date.setDate(date.getDate() + days); return toIsoDate(date); };
-  const draw = (monthStep = 0) => {
-    const firstCell = new Date(shownMonth); firstCell.setDate(1 - firstCell.getDay());
-    let cellsHtml = '';
-    for (let cellIndex = 0; cellIndex < CALENDAR_CELLS; cellIndex++) {
-      const date = new Date(firstCell); date.setDate(firstCell.getDate() + cellIndex);
-      const isoDate = toIsoDate(date);
-      const cellClasses = [
-        date.getMonth() !== shownMonth.getMonth() && 'outside-month',
-        isoDate === today && 'is-today',
-        isoDate === selectedIsoDate && 'selected',
-      ].filter(Boolean).join(' ');
-      cellsHtml += `<button class="picker-cell ${cellClasses}" data-date="${isoDate}">${date.getDate()}</button>`;
-    }
-    const slideClass = monthStep < 0 ? 'from-left' : monthStep > 0 ? 'from-right' : '';
-    container.innerHTML = `
-      <div class="quick-picks">
-        <button data-date="${isoDateInDays(0)}">Today</button><button data-date="${isoDateInDays(1)}">Tomorrow</button><button data-date="${isoDateInDays(DAYS_PER_WEEK)}">Next week</button>
-      </div>
-      <div class="calendar-header">
-        <span>${shownMonth.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</span>
-        <div><button class="month-nav" data-month-step="-1">‹</button><button class="month-nav" data-month-step="1">›</button></div>
-      </div>
-      <div class="calendar-grid ${slideClass}">
-        ${WEEKDAY_LABELS.map((weekday) => `<span class="weekday">${weekday}</span>`).join('')}${cellsHtml}
-      </div>
-      <div class="picker-footer"><button class="clear-button">Clear</button></div>`;
-    container.querySelectorAll('[data-date]').forEach((button) => button.onclick = () => { closeMenu(); onPick(button.dataset.date); });
-    container.querySelectorAll('[data-month-step]').forEach((button) => button.onclick = () => {
-      const step = +button.dataset.monthStep;
-      shownMonth.setMonth(shownMonth.getMonth() + step);
-      draw(step);
-    });
-    container.querySelector('.clear-button').onclick = () => { closeMenu(); onPick(''); };
-  };
-  draw();
-  showMenu(anchor, [{ custom: () => container }]);
-}
 
 const PICKER_MINUTES = [0, 15, 30, 45];
 const PICKER_HOURS_12 = [...Array(HOURS_PER_HALF_DAY).keys()].map((hour) => hour || HOURS_PER_HALF_DAY);
