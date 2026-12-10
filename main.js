@@ -6,6 +6,7 @@ const { TEMP_SUFFIX, toJson, withRetries, writeFileAtomically } = require('./mai
 const { preferences, savePreferences } = require('./main/preferences');
 const { saveLastSavedData, registerTaskStorageIpc } = require('./main/task-storage');
 const { getAutoStart, setAutoStart, enableAutoStartOnFirstLaunch } = require('./main/auto-start');
+const { appIcon } = require('./main/app-icon');
 
 const COLLAPSED_WIDTH = 400;
 const EXPANDED_WIDTH = 780;
@@ -28,10 +29,6 @@ let isMini = false;
 let fullHeight = DEFAULT_HEIGHT;
 let minHeight = 0;
 let resizeDrag = null;
-
-function appIcon(size) {
-  return nativeImage.createFromPath(path.join(__dirname, 'build', 'icon.png')).resize({ width: size, height: size, quality: 'best' });
-}
 
 function workAreaFor(bounds) {
   return screen.getDisplayMatching(bounds).workArea;
