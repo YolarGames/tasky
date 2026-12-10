@@ -474,7 +474,9 @@ function taskRow(t, i, still = false) {
   if (t.priority && t.priority !== 'none') meta.push(`<span class="mi"><span class="pdot" style="background:${PRIORITY[t.priority].color}"></span>${PRIORITY[t.priority].label}</span>`);
   if (t.subtasks.length) meta.push(`<span class="mi">${ICON_SUB}${subsDone}/${t.subtasks.length}</span>`);
   if (t.notes || t.desc) meta.push(`<span class="mi">${ICON_NOTE}</span>`);
-  if (t.date && t.date !== todayISO()) meta.push(`<span class="mi">${esc(fmtDate(t.date))}</span>`);
+  const shownDate = t.date && t.date !== todayISO() ? fmtDate(t.date) : '';
+  const when = [shownDate, fmtTime(t.time)].filter(Boolean).join(', ');
+  if (when) meta.push(`<span class="mi">${esc(when)}</span>`);
   return `
     <li class="task ${t.status === 'done' ? 'done' : ''} ${t.id === openId ? 'selected' : ''} ${still ? 'still' : ''}" data-id="${t.id}" draggable="true" style="--i:${i}">
       <button class="check" title="Complete">${ICON_CHECK}</button>
@@ -1268,6 +1270,7 @@ function themeMenuRow() {
 function toggle24HourTime() {
   S.use24HourTime = !S.use24HourTime;
   persist();
+  renderList();
   if (openId) { renderDateTime(); renderCreated(); }
 }
 
