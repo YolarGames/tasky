@@ -1,6 +1,6 @@
-import { openDetail } from './app.js';
 import { showMenu } from './popup-menu.js';
 import { changeTaskStatus, deleteTask, duplicateTask, moveTaskToCategory, setTaskPriority } from './task-actions.js';
+import { openDetail } from './task-detail-panel.js';
 import { PRIORITIES, PRIORITY_ORDER, STATUSES, STATUS_ORDER, getTask, priorityOf, state } from './task-store.js';
 
 const statusIconHtml = (status) => `<span class="status-pill status-${status} icon-only"><span class="status-dot"></span></span>`;

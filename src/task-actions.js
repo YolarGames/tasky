@@ -1,9 +1,9 @@
-import { closeDetail, openTaskId, renderDetailPriority, renderDetailStatus } from './app.js';
 import { popCheckbox } from './celebration-effects.js';
 import { todayIsoDate } from './date-time-format.js';
 import { select } from './element-helpers.js';
 import { renderProgressSummary } from './progress-summary.js';
 import { parseQuickAddText } from './quick-add-parser.js';
+import { closeDetail, openTaskId, renderDetailPriority, renderDetailStatus } from './task-detail-panel.js';
 import { fadeOutRow, getTaskRow, renderTaskList, rerenderTaskRow, scheduleResort, statusPillHtml } from './task-list-view.js';
 import { createId, getCategory, getTask, scheduleSave, state } from './task-store.js';
 import { showToast } from './toast.js';

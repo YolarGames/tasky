@@ -1,0 +1,138 @@
+import { nextFrame, wait } from './animation-timing.js';
+import { formatDateForDisplay, formatTimeForDisplay, todayIsoDate } from './date-time-format.js';
+import { api } from './desktop-bridge.js';
+import { fitTextareaHeight, select } from './element-helpers.js';
+import { showDatePicker } from './pickers/date-picker.js';
+import { showTimePicker } from './pickers/time-picker.js';
+import { renderSubtasks } from './subtask-list.js';
+import { rerenderTaskRow, statusPillHtml } from './task-list-view.js';
+import { showPriorityMenu, showStatusMenu, showTaskMenu } from './task-menus.js';
+import { PRIORITIES, getTask, priorityOf, scheduleSave, state } from './task-store.js';
+
+const DETAIL_CLOSE_MS = 200;
+const DETAIL_SWAP_OPACITY = 0.4;
+
+export let openTaskId = null;
+let detailAnimation = Promise.resolve();
+
+export async function openDetail(taskId) {
+  openTaskId = taskId;
+  document.querySelectorAll('.task').forEach((row) => row.classList.toggle('selected', row.dataset.id === taskId));
+  fillDetail();
+  const detailAlreadyOpen = document.body.classList.contains('expanded');
+  if (detailAlreadyOpen) {
+    const detailPanel = select('#detailPanel');
+    detailPanel.style.opacity = DETAIL_SWAP_OPACITY;
+    requestAnimationFrame(() => { detailPanel.style.opacity = ''; });
+    return;
+  }
+  await detailAnimation;
+  detailAnimation = (async () => {
+    const side = await api.getExpandSide();
+    document.body.classList.toggle('side-left', side === 'left');
+    await api.setExpanded(true);
+    document.body.classList.add('expanded');
+    await nextFrame();
+    await nextFrame();
+    document.body.classList.add('open');
+    fitDetailTextareas();
+  })();
+  await detailAnimation;
+  const task = getTask(taskId);
+  if (task && task.title === '') select('#detailTitle').focus();
+}
+
+export async function closeDetail() {
+  if (!openTaskId && !document.body.classList.contains('expanded')) return;
+  openTaskId = null;
+  document.querySelectorAll('.task.selected').forEach((row) => row.classList.remove('selected'));
+  await detailAnimation;
+  detailAnimation = (async () => {
+    document.body.classList.remove('open');
+    await wait(DETAIL_CLOSE_MS);
+    const reopenedWhileClosing = openTaskId;
+    if (reopenedWhileClosing) { document.body.classList.add('open'); return; }
+    document.body.classList.remove('expanded');
+    await api.setExpanded(false);
+  })();
+  await detailAnimation;
+}
+
+const fitDetailTextareas = () => ['#detailTitle', '#detailDescription', '#detailNotes'].forEach((selector) => fitTextareaHeight(select(selector)));
+
+function fillDetail() {
+  const task = getTask(openTaskId);
+
+  if (!task) return;
+
+  select('#detailTitle').value = task.title;
+  select('#detailDescription').value = task.description || '';
+  select('#detailNotes').value = task.notes || '';
+
+  requestAnimationFrame(fitDetailTextareas);
+
+  renderDetailStatus();
+  renderDetailPriority();
+  renderDateTime();
+  renderSubtasks();
+  renderCreated();
+}
+
+export function renderCreated() {
+  const task = getTask(openTaskId);
+  const createdText = new Date(task.createdAt).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: !state.use24HourTime });
+  select('#detailCreated').textContent = 'Created ' + createdText;
+}
+
+export function renderDateTime() {
+  const task = getTask(openTaskId);
+  select('#detailDateLabel').textContent = task.date ? formatDateForDisplay(task.date) : 'Empty';
+  select('#detailDateButton').classList.toggle('empty', !task.date);
+  select('#detailDateButton').classList.toggle('overdue', !!task.date && !task.done && task.date < todayIsoDate());
+  select('#detailTimeLabel').textContent = task.time ? formatTimeForDisplay(task.time) : 'Empty';
+  select('#detailTimeButton').classList.toggle('empty', !task.time);
+}
+
+export function renderDetailStatus() {
+  const task = getTask(openTaskId); if (!task) return;
+  select('#detailStatus').innerHTML = statusPillHtml(task.status, 'large');
+}
+
+export function renderDetailPriority() {
+  const priority = priorityOf(getTask(openTaskId));
+  const label = priority === 'none' ? 'Set priority' : PRIORITIES[priority].label;
+  select('#detailPriority').innerHTML = `<span class="chip priority-${priority}">${label}<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></span>`;
+}
+
+function bindDetailTextField(selector, field) {
+  const textarea = select(selector);
+  textarea.addEventListener('input', () => {
+    const task = getTask(openTaskId); if (!task) return;
+    task[field] = field === 'title' ? textarea.value.replace(/\n/g, ' ') : textarea.value;
+    fitTextareaHeight(textarea);
+    scheduleSave();
+    rerenderTaskRow(openTaskId);
+  });
+}
+
+function updateOpenTaskSchedule(changes) {
+  Object.assign(getTask(openTaskId), changes);
+  scheduleSave();
+  renderDateTime();
+  rerenderTaskRow(openTaskId);
+}
+
+export function initTaskDetailPanel() {
+  select('#detailStatus').onclick = (event) => showStatusMenu(event.currentTarget, getTask(openTaskId));
+  bindDetailTextField('#detailTitle', 'title');
+  bindDetailTextField('#detailDescription', 'description');
+  bindDetailTextField('#detailNotes', 'notes');
+  select('#detailTitle').addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') { event.preventDefault(); select('#detailDescription').focus(); }
+  });
+  select('#detailDateButton').onclick = (event) => showDatePicker(event.currentTarget, getTask(openTaskId).date, (date) => updateOpenTaskSchedule({ date }));
+  select('#detailTimeButton').onclick = (event) => showTimePicker(event.currentTarget, getTask(openTaskId).time, (time) => updateOpenTaskSchedule({ time }));
+  select('#detailPriority').onclick = (event) => showPriorityMenu(event.currentTarget, getTask(openTaskId));
+  select('#detailCloseButton').onclick = closeDetail;
+  select('#detailMoreButton').onclick = (event) => showTaskMenu(openTaskId, event.currentTarget, { offerOpenDetails: false });
+}

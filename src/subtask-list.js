@@ -1,8 +1,8 @@
-import { openTaskId } from './app.js';
 import { popCheckbox } from './celebration-effects.js';
 import { select } from './element-helpers.js';
 import { escapeHtml } from './html-escaping.js';
 import { enableRowReordering } from './list-reordering.js';
+import { openTaskId } from './task-detail-panel.js';
 import { ICON_CHECK, ICON_CLOSE, rerenderTaskRow } from './task-list-view.js';
 import { createId, getTask, scheduleSave } from './task-store.js';
 

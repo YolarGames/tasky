@@ -1,11 +1,11 @@
 import { glideFromOffset } from './animation-timing.js';
-import { closeDetail, openDetail, openTaskId } from './app.js';
 import { clearTabDropIntoMarks } from './category-tabs.js';
 import { formatDateForDisplay, formatTimeForDisplay, todayIsoDate } from './date-time-format.js';
 import { select } from './element-helpers.js';
 import { escapeHtml } from './html-escaping.js';
 import { enableRowReordering } from './list-reordering.js';
 import { deleteTask, toggleTaskDone } from './task-actions.js';
+import { closeDetail, openDetail, openTaskId } from './task-detail-panel.js';
 import { showStatusMenu, showTaskMenu } from './task-menus.js';
 import { PRIORITIES, STATUSES, getCurrentCategoryTasks, getTask, priorityOf, state } from './task-store.js';
 import { refreshAfterChange } from './view-refresh.js';

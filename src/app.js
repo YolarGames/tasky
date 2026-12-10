@@ -1,151 +1,22 @@
-import { nextFrame, wait } from './animation-timing.js';
+import { wait } from './animation-timing.js';
 import { initCategoryTabs, renderTabs } from './category-tabs.js';
 import { initDailyScenes, renderScene } from './daily-scenes.js';
-import { formatDateForDisplay, formatTimeForDisplay, todayIsoDate } from './date-time-format.js';
 import { api } from './desktop-bridge.js';
-import { fitTextareaHeight, select } from './element-helpers.js';
+import { select } from './element-helpers.js';
 import { renderGreeting } from './greeting.js';
 import { escapeHtml } from './html-escaping.js';
-import { showDatePicker } from './pickers/date-picker.js';
-import { showTimePicker } from './pickers/time-picker.js';
 import { closeMenu, initPopupMenu, showMenu } from './popup-menu.js';
 import { renderProgressSummary } from './progress-summary.js';
-import { initSubtaskList, renderSubtasks } from './subtask-list.js';
+import { initSubtaskList } from './subtask-list.js';
 import { clearCompleted, focusAddTaskInput, initAddTaskForm } from './task-actions.js';
-import { EMPTY_LIST_HTML, initTaskListView, renderTaskList, rerenderTaskRow, statusPillHtml } from './task-list-view.js';
-import { showPriorityMenu, showStatusMenu, showTaskMenu } from './task-menus.js';
-import { PRIORITIES, adoptData, createSampleData, enableSaving, getTask, priorityOf, saveNow, scheduleSave, state } from './task-store.js';
+import { closeDetail, initTaskDetailPanel, openTaskId, renderCreated, renderDateTime } from './task-detail-panel.js';
+import { EMPTY_LIST_HTML, initTaskListView, renderTaskList } from './task-list-view.js';
+import { adoptData, createSampleData, enableSaving, saveNow, scheduleSave, state } from './task-store.js';
 import { showToast } from './toast.js';
 
 const CLOCK_REFRESH_MS = 60_000;
 const LOAD_ATTEMPTS = 6;
 const LOAD_RETRY_BACKOFF_MS = 500;
-const DETAIL_CLOSE_MS = 200;
-const DETAIL_SWAP_OPACITY = 0.4;
-
-export let openTaskId = null;
-
-window.addEventListener('beforeunload', saveNow);
-
-let detailAnimation = Promise.resolve();
-
-export async function openDetail(taskId) {
-  openTaskId = taskId;
-  document.querySelectorAll('.task').forEach((row) => row.classList.toggle('selected', row.dataset.id === taskId));
-  fillDetail();
-  const detailAlreadyOpen = document.body.classList.contains('expanded');
-  if (detailAlreadyOpen) {
-    const detailPanel = select('#detailPanel');
-    detailPanel.style.opacity = DETAIL_SWAP_OPACITY;
-    requestAnimationFrame(() => { detailPanel.style.opacity = ''; });
-    return;
-  }
-  await detailAnimation;
-  detailAnimation = (async () => {
-    const side = await api.getExpandSide();
-    document.body.classList.toggle('side-left', side === 'left');
-    await api.setExpanded(true);
-    document.body.classList.add('expanded');
-    await nextFrame();
-    await nextFrame();
-    document.body.classList.add('open');
-    fitDetailTextareas();
-  })();
-  await detailAnimation;
-  const task = getTask(taskId);
-  if (task && task.title === '') select('#detailTitle').focus();
-}
-
-export async function closeDetail() {
-  if (!openTaskId && !document.body.classList.contains('expanded')) return;
-  openTaskId = null;
-  document.querySelectorAll('.task.selected').forEach((row) => row.classList.remove('selected'));
-  await detailAnimation;
-  detailAnimation = (async () => {
-    document.body.classList.remove('open');
-    await wait(DETAIL_CLOSE_MS);
-    const reopenedWhileClosing = openTaskId;
-    if (reopenedWhileClosing) { document.body.classList.add('open'); return; }
-    document.body.classList.remove('expanded');
-    await api.setExpanded(false);
-  })();
-  await detailAnimation;
-}
-
-const fitDetailTextareas = () => ['#detailTitle', '#detailDescription', '#detailNotes'].forEach((selector) => fitTextareaHeight(select(selector)));
-
-function fillDetail() {
-  const task = getTask(openTaskId);
-
-  if (!task) return;
-
-  select('#detailTitle').value = task.title;
-  select('#detailDescription').value = task.description || '';
-  select('#detailNotes').value = task.notes || '';
-
-  requestAnimationFrame(fitDetailTextareas);
-
-  renderDetailStatus();
-  renderDetailPriority();
-  renderDateTime();
-  renderSubtasks();
-  renderCreated();
-}
-
-function renderCreated() {
-  const task = getTask(openTaskId);
-  const createdText = new Date(task.createdAt).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: !state.use24HourTime });
-  select('#detailCreated').textContent = 'Created ' + createdText;
-}
-
-function renderDateTime() {
-  const task = getTask(openTaskId);
-  select('#detailDateLabel').textContent = task.date ? formatDateForDisplay(task.date) : 'Empty';
-  select('#detailDateButton').classList.toggle('empty', !task.date);
-  select('#detailDateButton').classList.toggle('overdue', !!task.date && !task.done && task.date < todayIsoDate());
-  select('#detailTimeLabel').textContent = task.time ? formatTimeForDisplay(task.time) : 'Empty';
-  select('#detailTimeButton').classList.toggle('empty', !task.time);
-}
-
-export function renderDetailStatus() {
-  const task = getTask(openTaskId); if (!task) return;
-  select('#detailStatus').innerHTML = statusPillHtml(task.status, 'large');
-}
-select('#detailStatus').onclick = (event) => showStatusMenu(event.currentTarget, getTask(openTaskId));
-
-export function renderDetailPriority() {
-  const priority = priorityOf(getTask(openTaskId));
-  const label = priority === 'none' ? 'Set priority' : PRIORITIES[priority].label;
-  select('#detailPriority').innerHTML = `<span class="chip priority-${priority}">${label}<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></span>`;
-}
-
-function bindDetailTextField(selector, field, afterInput) {
-  const textarea = select(selector);
-  textarea.addEventListener('input', () => {
-    const task = getTask(openTaskId); if (!task) return;
-    task[field] = field === 'title' ? textarea.value.replace(/\n/g, ' ') : textarea.value;
-    fitTextareaHeight(textarea);
-    scheduleSave();
-    afterInput?.();
-  });
-}
-bindDetailTextField('#detailTitle', 'title', () => rerenderTaskRow(openTaskId));
-bindDetailTextField('#detailDescription', 'description', () => rerenderTaskRow(openTaskId));
-bindDetailTextField('#detailNotes', 'notes', () => rerenderTaskRow(openTaskId));
-select('#detailTitle').addEventListener('keydown', (event) => {
-  if (event.key === 'Enter') { event.preventDefault(); select('#detailDescription').focus(); }
-});
-
-function setOpenTaskDate(isoDate) { getTask(openTaskId).date = isoDate; scheduleSave(); renderDateTime(); rerenderTaskRow(openTaskId); }
-function setOpenTaskTime(hhmm) { getTask(openTaskId).time = hhmm; scheduleSave(); renderDateTime(); rerenderTaskRow(openTaskId); }
-
-select('#detailDateButton').onclick = (event) => showDatePicker(event.currentTarget, getTask(openTaskId).date, setOpenTaskDate);
-select('#detailTimeButton').onclick = (event) => showTimePicker(event.currentTarget, getTask(openTaskId).time, setOpenTaskTime);
-
-select('#detailPriority').onclick = (event) => showPriorityMenu(event.currentTarget, getTask(openTaskId));
-
-select('#detailCloseButton').onclick = closeDetail;
-select('#detailMoreButton').onclick = (event) => showTaskMenu(openTaskId, event.currentTarget, { offerOpenDetails: false });
 
 function renderPinButton(pinned) {
   select('#pinButton').classList.toggle('on', pinned);
@@ -354,12 +225,14 @@ function waitForFolder(folder) {
 
 (async function init() {
   if (!api) return;
+  window.addEventListener('beforeunload', saveNow);
   initPopupMenu();
   initDailyScenes();
   initTaskListView();
   initAddTaskForm();
   initCategoryTabs();
   initSubtaskList();
+  initTaskDetailPanel();
   renderPinButton(await api.isPinned());
   let result = { status: 'error' };
   for (let attempt = 0; attempt < LOAD_ATTEMPTS; attempt++) {

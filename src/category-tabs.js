@@ -1,10 +1,10 @@
 import { glideFromOffset } from './animation-timing.js';
-import { closeDetail } from './app.js';
 import { select } from './element-helpers.js';
 import { escapeHtml } from './html-escaping.js';
 import { closeMenu, showMenu } from './popup-menu.js';
 import { renderProgressSummary } from './progress-summary.js';
 import { moveTaskToCategory } from './task-actions.js';
+import { closeDetail } from './task-detail-panel.js';
 import { endTaskDrag, getDraggedTask } from './task-list-view.js';
 import { categoryIndex, createId, getCategory, scheduleSave, state } from './task-store.js';
 import { showToast } from './toast.js';
