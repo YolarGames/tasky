@@ -6,13 +6,30 @@ const COLLAPSED_W = 400;
 const EXPANDED_W = 780;
 const MINI_H = 78;
 const MARGIN = 16;
+const SHADOW_GUTTER = 10;
+const DEFAULT_HEIGHT = 860;
+const OFFSCREEN_TOLERANCE = 50;
+const WINDOW_ICON_SIZE = 256;
+const TRAY_ICON_SIZE = 32;
+const RESIZE_FOLLOW_INTERVAL_MS = 16;
+const BRIDGE_RELOAD_ATTEMPTS = 5;
+const BRIDGE_RELOAD_BACKOFF_MS = 400;
+
+const LOG_MAX_BYTES = 256 * 1024;
+const FILE_RETRY_ATTEMPTS = 8;
+const READ_RETRY_ATTEMPTS = 6;
+const RENAME_RETRY_ATTEMPTS = 5;
+const FILE_RETRY_BACKOFF_MS = 120;
+const JSON_INDENT = 2;
+const ISO_DATE_LENGTH = 10;
+const DAILY_BACKUPS_KEPT = 7;
 
 let win = null;
 let tray = null;
 let expanded = false;
 let expandSide = 'right';
 let mini = false;
-let fullHeight = 680;
+let fullHeight = DEFAULT_HEIGHT;
 let minHeight = 0;
 let resizeDrag = null;
 
@@ -20,22 +37,22 @@ const userFile = (name) => path.join(app.getPath('userData'), name);
 const dataDir = () => prefs.dataDir || app.getPath('userData');
 const dataFile = (name) => path.join(dataDir(), name);
 const DATA = 'tasky.json';
-const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT)), 0, 0, ms);
 
 function log(...args) {
   const line = `[${new Date().toISOString()}] ${args.join(' ')}\n`;
   try {
     const f = userFile('tasky.log');
-    if (fs.existsSync(f) && fs.statSync(f).size > 256 * 1024) fs.renameSync(f, f + '.old');
+    if (fs.existsSync(f) && fs.statSync(f).size > LOG_MAX_BYTES) fs.renameSync(f, f + '.old');
     fs.appendFileSync(f, line);
   } catch {}
 }
 
-function retry(fn, label, tries = 8) {
+function retry(fn, label, tries = FILE_RETRY_ATTEMPTS) {
   for (let i = 1; ; i++) {
     try { return fn(); } catch (err) {
       if (i >= tries) { log(label, 'FAILED:', err.code || '', err.message); throw err; }
-      sleep(120 * i);
+      sleep(FILE_RETRY_BACKOFF_MS * i);
     }
   }
 }
@@ -47,14 +64,14 @@ function readJSON(name, fallback) {
 function writeFileSafe(file, text) {
   retry(() => fs.writeFileSync(file + '.tmp', text), 'write tmp ' + path.basename(file));
   try {
-    retry(() => fs.renameSync(file + '.tmp', file), 'rename ' + path.basename(file), 5);
+    retry(() => fs.renameSync(file + '.tmp', file), 'rename ' + path.basename(file), RENAME_RETRY_ATTEMPTS);
   } catch {
     retry(() => fs.writeFileSync(file, text), 'direct write ' + path.basename(file));
     try { fs.unlinkSync(file + '.tmp'); } catch {}
   }
 }
 function writeJSON(name, data) {
-  writeFileSafe(userFile(name), JSON.stringify(data, null, 2));
+  writeFileSafe(userFile(name), JSON.stringify(data, null, JSON_INDENT));
 }
 
 function loadData() {
@@ -71,7 +88,7 @@ function loadDataFrom(dir) {
   for (const f of candidates) {
     if (!fs.existsSync(f)) continue;
     try {
-      const data = retry(() => JSON.parse(fs.readFileSync(f, 'utf8')), 'read ' + path.basename(f), 6);
+      const data = retry(() => JSON.parse(fs.readFileSync(f, 'utf8')), 'read ' + path.basename(f), READ_RETRY_ATTEMPTS);
       if (data && Array.isArray(data.categories) && Array.isArray(data.tasks)) {
         if (f !== file) log('load: recovered from', path.basename(f));
         return { status: 'ok', data };
@@ -87,13 +104,13 @@ function backupOnce(data) {
   if (backedUp) return;
   backedUp = true;
   try {
-    const text = JSON.stringify(data, null, 2);
+    const text = JSON.stringify(data, null, JSON_INDENT);
     writeFileSafe(dataFile('tasky.bak.json'), text);
     const dir = dataFile('backups');
     fs.mkdirSync(dir, { recursive: true });
-    const day = new Date().toISOString().slice(0, 10);
+    const day = new Date().toISOString().slice(0, ISO_DATE_LENGTH);
     fs.writeFileSync(path.join(dir, `tasky-${day}.json`), text);
-    fs.readdirSync(dir).filter((n) => n.startsWith('tasky-')).sort().slice(0, -7)
+    fs.readdirSync(dir).filter((n) => n.startsWith('tasky-')).sort().slice(0, -DAILY_BACKUPS_KEPT)
       .forEach((n) => fs.unlinkSync(path.join(dir, n)));
   } catch (err) { log('backup failed:', err.message); }
 }
@@ -102,7 +119,7 @@ let lastData = null;
 function saveData(data) {
   if (!data || !Array.isArray(data.categories) || !Array.isArray(data.tasks)) { log('save: rejected invalid data'); return false; }
   lastData = data;
-  try { writeFileSafe(dataFile(DATA), JSON.stringify(data, null, 2)); return true; } catch { return false; }
+  try { writeFileSafe(dataFile(DATA), JSON.stringify(data, null, JSON_INDENT)); return true; } catch { return false; }
 }
 
 let prefs = readJSON('window.json', {});
@@ -133,15 +150,15 @@ function workAreaFor(bounds) {
 
 function createWindow() {
   const wa = screen.getPrimaryDisplay().workArea;
-  fullHeight = prefs.height ? Math.min(prefs.height, wa.height) : Math.min(860, wa.height - MARGIN * 2);
+  fullHeight = prefs.height ? Math.min(prefs.height, wa.height) : Math.min(DEFAULT_HEIGHT, wa.height - MARGIN * 2);
 
-  let x = wa.x + wa.width - COLLAPSED_W - MARGIN + 10;
+  let x = wa.x + wa.width - COLLAPSED_W - MARGIN + SHADOW_GUTTER;
   let y = wa.y + MARGIN;
   if (prefs.bounds) {
     const onScreen = screen.getAllDisplays().some((d) => {
       const a = d.workArea;
-      return prefs.bounds.x >= a.x - 50 && prefs.bounds.x < a.x + a.width - 50 &&
-             prefs.bounds.y >= a.y - 50 && prefs.bounds.y < a.y + a.height - 50;
+      return prefs.bounds.x >= a.x - OFFSCREEN_TOLERANCE && prefs.bounds.x < a.x + a.width - OFFSCREEN_TOLERANCE &&
+             prefs.bounds.y >= a.y - OFFSCREEN_TOLERANCE && prefs.bounds.y < a.y + a.height - OFFSCREEN_TOLERANCE;
     });
     if (onScreen) ({ x, y } = prefs.bounds);
     const a = screen.getDisplayMatching({ x, y, width: COLLAPSED_W, height: fullHeight }).workArea;
@@ -161,7 +178,7 @@ function createWindow() {
     hasShadow: false,
     alwaysOnTop: !!prefs.pinned,
     show: false,
-    icon: appIcon(256),
+    icon: appIcon(WINDOW_ICON_SIZE),
     title: 'tasky',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -180,7 +197,7 @@ function createWindow() {
     const ok = await win.webContents.executeJavaScript('!!window.tasky').catch(() => false);
     if (!ok) {
       log('bridge missing after load, reload #' + (reloads + 1));
-      if (reloads++ < 5) setTimeout(() => win.reload(), 400 * reloads);
+      if (reloads++ < BRIDGE_RELOAD_ATTEMPTS) setTimeout(() => win.reload(), BRIDGE_RELOAD_BACKOFF_MS * reloads);
     }
   });
   win.on('session-end', () => { log('windows session ending'); if (lastData) saveData(lastData); });
@@ -240,7 +257,7 @@ async function changeDataFolder() {
       await dialog.showMessageBox(win, { type: 'error', title: 'tasky', message: 'That folder has no tasks.', detail: `Your tasks haven't loaded yet, so there is nothing to copy into ${dir}.\n\nPick a folder that has a tasky.json.` });
       return { status: 'error' };
     }
-    try { writeFileSafe(path.join(dir, DATA), JSON.stringify(lastData, null, 2)); } catch (err) {
+    try { writeFileSafe(path.join(dir, DATA), JSON.stringify(lastData, null, JSON_INDENT)); } catch (err) {
       await dialog.showMessageBox(win, { type: 'error', title: 'tasky', message: 'Couldn’t save tasks in that folder.', detail: `${err.message}\n\nYour tasks are still saved in ${dataDir()}` });
       return { status: 'error' };
     }
@@ -265,7 +282,7 @@ function setPinned(on) {
 function resetPosition() {
   const wa = screen.getPrimaryDisplay().workArea;
   const w = win.getBounds().width;
-  setBounds({ x: wa.x + wa.width - w - MARGIN + 10, y: wa.y + MARGIN, width: w, height: win.getBounds().height });
+  setBounds({ x: wa.x + wa.width - w - MARGIN + SHADOW_GUTTER, y: wa.y + MARGIN, width: w, height: win.getBounds().height });
   expandSide = 'left';
   win.emit('moved');
   win.show();
@@ -330,7 +347,7 @@ function followResizeDrag() {
 ipcMain.on('win:resize-start', () => {
   const start = win.getBounds();
   resizeDrag = { start, startCursorY: screen.getCursorScreenPoint().y, wa: workAreaFor(start) };
-  resizeDrag.timer = setInterval(followResizeDrag, 16);
+  resizeDrag.timer = setInterval(followResizeDrag, RESIZE_FOLLOW_INTERVAL_MS);
 });
 
 ipcMain.on('win:resize-end', () => {
@@ -368,7 +385,7 @@ if (!app.requestSingleInstanceLock()) {
 
     createWindow();
 
-    tray = new Tray(appIcon(32));
+    tray = new Tray(appIcon(TRAY_ICON_SIZE));
     tray.setToolTip('tasky');
     tray.on('click', toggleShow);
     buildTrayMenu();

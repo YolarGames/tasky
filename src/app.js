@@ -22,9 +22,69 @@ const api = window.tasky || (IN_APP ? null : {
 });
 
 const $ = (s) => document.querySelector(s);
-const uid = () => Math.random().toString(36).slice(2, 10);
+const RANDOM_ID_RADIX = 36;
+const RANDOM_ID_LENGTH = 8;
+const ISO_DATE_LENGTH = 10;
+const TIME_PART_DIGITS = 2;
+const HOURS_PER_HALF_DAY = 12;
+const HOURS_PER_DAY = 24;
+const MINUTES_PER_HOUR = 60;
+const MS_PER_MINUTE = 60_000;
+const MS_PER_DAY = 86_400_000;
+const PERCENT = 100;
+const DAYS_PER_WEEK = 7;
+const CALENDAR_CELLS = 6 * DAYS_PER_WEEK;
+
+const SAVE_DELAY_MS = 250;
+const CLOCK_REFRESH_MS = 60_000;
+const LOAD_ATTEMPTS = 6;
+const LOAD_RETRY_BACKOFF_MS = 500;
+const TOAST_DURATION_MS = 4000;
+const TOAST_TITLE_MAX_CHARS = 28;
+const ROW_LEAVE_MS = 260;
+const DETAIL_CLOSE_MS = 200;
+const DETAIL_SWAP_OPACITY = 0.4;
+const DISABLED_MENU_ITEM_OPACITY = 0.4;
+const RESORT_DELAY_AFTER_DONE_MS = 650;
+const RESORT_DELAY_AFTER_UNDONE_MS = 200;
+const RESORT_DELAY_AFTER_CHANGE_MS = 150;
+const GLIDE_EASING = 'cubic-bezier(.2,.8,.2,1)';
+const TAB_GLIDE_MS = 380;
+const ROW_GLIDE_MS = 420;
+const MIN_GLIDE_DISTANCE_PX = 1;
+const TAB_EDGE_SCROLL_ZONE_PX = 30;
+const TAB_EDGE_SCROLL_STEP_PX = 8;
+const MENU_ANCHOR_GAP_PX = 4;
+const MENU_VIEWPORT_MARGIN_PX = 12;
+const NEW_LIST_ICON_OFFSET = 4;
+
+const BURST_COLORS = ['#8CC79A', '#F2A7BB', '#F6C86B', '#9CC3F0', '#5DA271', '#C5A8F0'];
+const BURST_PARTICLES = 8;
+const BURST_ANGLE_STEP_DEG = 45;
+const BURST_ANGLE_JITTER_DEG = 20;
+const BURST_LIFETIME_MS = 650;
+
+const FLOAT_HEARTS = 5;
+const FLOAT_HEART_LEFT_PX = 60;
+const FLOAT_HEART_SPREAD_PX = 240;
+const FLOAT_HEART_BOTTOM_PX = 8;
+const FLOAT_HEART_STAGGER_MS = 120;
+const FLOAT_HEART_MIN_SIZE_PX = 12;
+const FLOAT_HEART_SIZE_JITTER_PX = 8;
+const FLOAT_HEART_LIFETIME_MS = 1800;
+
+const GREETINGS = [
+  { untilHour: 12, text: 'Good morning', icon: '☀️' },
+  { untilHour: 17, text: 'Good afternoon', icon: '🌤️' },
+  { untilHour: 21, text: 'Good evening', icon: '🌙' },
+  { untilHour: HOURS_PER_DAY, text: 'Good night', icon: '🌙' },
+];
+
+const padTimePart = (value) => String(value).padStart(TIME_PART_DIGITS, '0');
+const parseHHMM = (hhmm) => { const [hour, minute] = hhmm.split(':').map(Number); return { hour, minute }; };
+const uid = () => Math.random().toString(RANDOM_ID_RADIX).slice(2, 2 + RANDOM_ID_LENGTH);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const todayISO = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
+const todayISO = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, ISO_DATE_LENGTH); };
 
 const EMOJIS = ['💼', '🏠', '📚', '🏡', '💪', '🎨', '🛒', '✈️', '💡', '🎯', '🌱', '💰', '🧘', '🎮', '🍳', '❤️', '🐾', '📝'];
 const PRIORITY = {
@@ -79,7 +139,7 @@ let canSave = false;
 function persist() {
   if (!canSave || !S) return;
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => api.save(S), 250);
+  saveTimer = setTimeout(() => api.save(S), SAVE_DELAY_MS);
 }
 function flushSave() { clearTimeout(saveTimer); if (S && canSave) (api.saveSync || api.save)(S); }
 window.addEventListener('beforeunload', flushSave);
@@ -88,12 +148,12 @@ const cat = (id) => S.categories.find((c) => c.id === id);
 const task = (id) => S.tasks.find((t) => t.id === id);
 const catTasks = () => S.tasks.filter((t) => t.catId === S.activeCat);
 
-const toHHMM = (h, m) => `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+const toHHMM = (h, m) => `${padTimePart(h)}:${padTimePart(m)}`;
 function fmtTime(hhmm) {
   if (!hhmm) return '';
-  const [h, m] = hhmm.split(':').map(Number);
+  const { hour: h, minute: m } = parseHHMM(hhmm);
   if (S.use24HourTime) return toHHMM(h, m);
-  return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+  return `${h % HOURS_PER_HALF_DAY || HOURS_PER_HALF_DAY}:${padTimePart(m)} ${h < HOURS_PER_HALF_DAY ? 'AM' : 'PM'}`;
 }
 function systemUses24HourTime() {
   const { hourCycle } = new Intl.DateTimeFormat(api.systemLocale, { hour: 'numeric' }).resolvedOptions();
@@ -103,7 +163,7 @@ function fmtDate(iso) {
   if (!iso) return '';
   const d = new Date(iso + 'T00:00:00');
   const today = new Date(); today.setHours(0, 0, 0, 0);
-  const diff = Math.round((d - today) / 86400000);
+  const diff = Math.round((d - today) / MS_PER_DAY);
   const md = d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
   if (diff === 0) return `Today, ${md}`;
   if (diff === 1) return `Tomorrow, ${md}`;
@@ -118,16 +178,16 @@ function parseQuickAdd(text) {
   const m = title.match(/\s+(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)\s*$/i) || title.match(/\s+(?:at\s+)?([01]?\d|2[0-3]):([0-5]\d)\s*$/);
   if (m) {
     let h = +m[1]; const min = m[2] ? +m[2] : 0; const ap = m[3]?.toLowerCase();
-    if (ap === 'pm' && h < 12) h += 12;
-    if (ap === 'am' && h === 12) h = 0;
-    if (h < 24 && min < 60) { time = `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`; title = title.slice(0, m.index); }
+    if (ap === 'pm' && h < HOURS_PER_HALF_DAY) h += HOURS_PER_HALF_DAY;
+    if (ap === 'am' && h === HOURS_PER_HALF_DAY) h = 0;
+    if (h < HOURS_PER_DAY && min < MINUTES_PER_HOUR) { time = toHHMM(h, min); title = title.slice(0, m.index); }
   }
   return { title: title.trim() || text.trim(), time, priority };
 }
 
 function renderGreeting() {
   const h = new Date().getHours();
-  const [g, icon] = h < 12 ? ['Good morning', '☀️'] : h < 17 ? ['Good afternoon', '🌤️'] : h < 21 ? ['Good evening', '🌙'] : ['Good night', '🌙'];
+  const { text: g, icon } = GREETINGS.find((greeting) => h < greeting.untilHour);
   $('#greeting').textContent = g;
   const ic = $('#todayIcon');
   ic.textContent = icon;
@@ -137,7 +197,7 @@ function renderGreeting() {
 function renderStats(celebrate = false) {
   const list = catTasks();
   const done = list.filter((t) => t.done).length;
-  const pct = list.length ? Math.round((done / list.length) * 100) : 0;
+  const pct = list.length ? Math.round((done / list.length) * PERCENT) : 0;
   $('#todaySub').textContent = list.length ? `${done} of ${list.length} tasks completed` : 'No tasks yet';
   $('#progressFill').style.width = pct + '%';
   $('#progressPct').textContent = pct + '%';
@@ -204,7 +264,7 @@ const SCENES = [
 let sceneOffset = 0;
 function sceneIndex() {
   const now = new Date();
-  const day = Math.floor((now - now.getTimezoneOffset() * 60000) / 86400000);
+  const day = Math.floor((now - now.getTimezoneOffset() * MS_PER_MINUTE) / MS_PER_DAY);
   return (day + sceneOffset) % SCENES.length;
 }
 let lastScene = -1;
@@ -227,16 +287,16 @@ $('#plantCard').addEventListener('click', () => { sceneOffset++; renderFooter(tr
 
 function floatHearts() {
   const pc = $('#plantCard');
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < FLOAT_HEARTS; i++) {
     const h = document.createElement('span');
     h.className = 'float-heart';
     h.textContent = [SCENES[sceneIndex()].mark, '✿', '♡'][i % 3];
-    h.style.left = 60 + Math.random() * 240 + 'px';
-    h.style.bottom = '8px';
-    h.style.animationDelay = i * 120 + 'ms';
-    h.style.fontSize = 12 + Math.random() * 8 + 'px';
+    h.style.left = FLOAT_HEART_LEFT_PX + Math.random() * FLOAT_HEART_SPREAD_PX + 'px';
+    h.style.bottom = FLOAT_HEART_BOTTOM_PX + 'px';
+    h.style.animationDelay = i * FLOAT_HEART_STAGGER_MS + 'ms';
+    h.style.fontSize = FLOAT_HEART_MIN_SIZE_PX + Math.random() * FLOAT_HEART_SIZE_JITTER_PX + 'px';
     pc.appendChild(h);
-    setTimeout(() => h.remove(), 1800);
+    setTimeout(() => h.remove(), FLOAT_HEART_LIFETIME_MS);
   }
 }
 
@@ -269,7 +329,7 @@ function moveCat(id, toIndex) {
   renderStats();
   document.querySelectorAll('.tab[data-id]').forEach((el) => {
     const dx = (before.get(el.dataset.id) ?? 0) - el.getBoundingClientRect().left;
-    if (Math.abs(dx) > 1) el.animate([{ transform: `translateX(${dx}px)` }, { transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    if (Math.abs(dx) > MIN_GLIDE_DISTANCE_PX) el.animate([{ transform: `translateX(${dx}px)` }, { transform: 'none' }], { duration: TAB_GLIDE_MS, easing: GLIDE_EASING });
   });
 }
 
@@ -285,8 +345,8 @@ tabsNav.addEventListener('dragstart', (e) => {
 });
 function scrollTabsNearEdges(e) {
   const nr = tabsNav.getBoundingClientRect();
-  if (e.clientX < nr.left + 30) tabsNav.scrollLeft -= 8;
-  if (e.clientX > nr.right - 30) tabsNav.scrollLeft += 8;
+  if (e.clientX < nr.left + TAB_EDGE_SCROLL_ZONE_PX) tabsNav.scrollLeft -= TAB_EDGE_SCROLL_STEP_PX;
+  if (e.clientX > nr.right - TAB_EDGE_SCROLL_ZONE_PX) tabsNav.scrollLeft += TAB_EDGE_SCROLL_STEP_PX;
 }
 const taskDropTab = (e) => {
   const el = e.target.closest('.tab[data-id]');
@@ -348,7 +408,7 @@ function selectCat(id) {
 }
 
 function addCat() {
-  const c = { id: uid(), name: 'New list', icon: EMOJIS[(S.categories.length + 4) % EMOJIS.length] };
+  const c = { id: uid(), name: 'New list', icon: EMOJIS[(S.categories.length + NEW_LIST_ICON_OFFSET) % EMOJIS.length] };
   S.categories.push(c);
   S.activeCat = c.id;
   persist();
@@ -494,7 +554,7 @@ function glide(before) {
     const top = before.get(el.dataset.id);
     if (top == null) { el.classList.remove('still'); return; }
     const dy = top - el.getBoundingClientRect().top;
-    if (Math.abs(dy) > 1) el.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    if (Math.abs(dy) > MIN_GLIDE_DISTANCE_PX) el.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: ROW_GLIDE_MS, easing: GLIDE_EASING });
   });
 }
 
@@ -530,7 +590,7 @@ function reflow(id, delay = 0) {
     if (t && li && t.status === 'done' && !S.showDone) {
       li.style.height = li.offsetHeight + 'px';
       li.classList.add('leaving');
-      setTimeout(() => renderList({ animate: true }), 260);
+      setTimeout(() => renderList({ animate: true }), ROW_LEAVE_MS);
     } else renderList({ animate: true });
   }, delay);
 }
@@ -630,7 +690,7 @@ function afterStatusChange(id, s, wasDone) {
   }
   if (openId === id) renderStatus();
   renderStats(s === 'done' && !wasDone);
-  reflow(id, s === 'done' ? 650 : 150);
+  reflow(id, s === 'done' ? RESORT_DELAY_AFTER_DONE_MS : RESORT_DELAY_AFTER_CHANGE_MS);
 }
 
 function toggleTask(id, li) {
@@ -648,18 +708,17 @@ function toggleTask(id, li) {
   }
   if (openId === id) renderStatus();
   renderStats(t.done);
-  reflow(id, t.done ? 650 : 200);
+  reflow(id, t.done ? RESORT_DELAY_AFTER_DONE_MS : RESORT_DELAY_AFTER_UNDONE_MS);
 }
 
 function burst(el) {
-  const colors = ['#8CC79A', '#F2A7BB', '#F6C86B', '#9CC3F0', '#5DA271', '#C5A8F0'];
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < BURST_PARTICLES; i++) {
     const p = document.createElement('span');
     p.className = 'burst';
-    p.style.setProperty('--a', `${i * 45 + Math.random() * 20}deg`);
-    p.style.background = colors[i % colors.length];
+    p.style.setProperty('--a', `${i * BURST_ANGLE_STEP_DEG + Math.random() * BURST_ANGLE_JITTER_DEG}deg`);
+    p.style.background = BURST_COLORS[i % BURST_COLORS.length];
     el.appendChild(p);
-    setTimeout(() => p.remove(), 650);
+    setTimeout(() => p.remove(), BURST_LIFETIME_MS);
   }
 }
 
@@ -684,8 +743,8 @@ function deleteTask(id) {
   if (openId === id) closeDetail();
   const li = document.querySelector(`.task[data-id="${id}"]`);
   const after = () => { renderList({ animate: true }); renderStats(); };
-  if (li) { li.style.height = li.offsetHeight + 'px'; li.classList.add('leaving'); setTimeout(after, 260); } else after();
-  toast(`Deleted “${removed.title.slice(0, 28)}”`, () => {
+  if (li) { li.style.height = li.offsetHeight + 'px'; li.classList.add('leaving'); setTimeout(after, ROW_LEAVE_MS); } else after();
+  toast(`Deleted “${removed.title.slice(0, TOAST_TITLE_MAX_CHARS)}”`, () => {
     S.tasks.splice(idx, 0, removed);
     persist(); renderList({ animate: true }); renderStats();
   });
@@ -748,7 +807,7 @@ async function openDetail(id) {
   document.querySelectorAll('.task').forEach((el) => el.classList.toggle('selected', el.dataset.id === id));
   fillDetail();
   if (document.body.classList.contains('expanded')) {
-    const d = $('#detail'); d.style.opacity = '.4';
+    const d = $('#detail'); d.style.opacity = DETAIL_SWAP_OPACITY;
     requestAnimationFrame(() => { d.style.opacity = ''; });
     return;
   }
@@ -774,7 +833,7 @@ async function closeDetail() {
   await animating;
   animating = (async () => {
     document.body.classList.remove('open');
-    await new Promise((r) => setTimeout(r, 200));
+    await new Promise((r) => setTimeout(r, DETAIL_CLOSE_MS));
     if (openId) { document.body.classList.add('open'); return; }
     document.body.classList.remove('expanded');
     await api.setExpanded(false);
@@ -833,7 +892,7 @@ function setPriority(id, p) {
   persist();
   if (openId === id) renderPriority();
   updateRow(id);
-  reflow(id, 150);
+  reflow(id, RESORT_DELAY_AFTER_CHANGE_MS);
 }
 
 function renderPriority() {
@@ -868,7 +927,7 @@ bindText('#dDesc', 'desc', () => updateRow(openId));
 bindText('#dNotes', 'notes', () => updateRow(openId));
 $('#dTitle').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('#dDesc').focus(); } });
 
-const isoOf = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const isoOf = (d) => `${d.getFullYear()}-${padTimePart(d.getMonth() + 1)}-${padTimePart(d.getDate())}`;
 function setDate(v) { task(openId).date = v; persist(); renderDateTime(); updateRow(openId); }
 function setTime(v) { task(openId).time = v; persist(); renderDateTime(); updateRow(openId); }
 
@@ -882,7 +941,7 @@ function datePicker(anchor, value, onPick) {
   const draw = (dir = 0) => {
     const start = new Date(view); start.setDate(1 - start.getDay());
     let days = '';
-    for (let i = 0; i < 42; i++) {
+    for (let i = 0; i < CALENDAR_CELLS; i++) {
       const d = new Date(start); d.setDate(start.getDate() + i);
       const iso = isoOf(d);
       const cls = [d.getMonth() !== view.getMonth() && 'out', iso === today && 'today', iso === value && 'sel'].filter(Boolean).join(' ');
@@ -890,7 +949,7 @@ function datePicker(anchor, value, onPick) {
     }
     wrap.innerHTML = `
       <div class="cal-quick">
-        <button data-d="${shift(0)}">Today</button><button data-d="${shift(1)}">Tomorrow</button><button data-d="${shift(7)}">Next week</button>
+        <button data-d="${shift(0)}">Today</button><button data-d="${shift(1)}">Tomorrow</button><button data-d="${shift(DAYS_PER_WEEK)}">Next week</button>
       </div>
       <div class="cal-head">
         <span>${view.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</span>
@@ -909,8 +968,8 @@ function datePicker(anchor, value, onPick) {
 }
 
 const PICKER_MINUTES = [0, 15, 30, 45];
-const PICKER_HOURS_12 = [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
-const PICKER_HOURS_24 = [...Array(24).keys()];
+const PICKER_HOURS_12 = [...Array(HOURS_PER_HALF_DAY).keys()].map((hour) => hour || HOURS_PER_HALF_DAY);
+const PICKER_HOURS_24 = [...Array(HOURS_PER_DAY).keys()];
 
 function readTypedTime(digits) {
   const readings = {
@@ -919,32 +978,32 @@ function readTypedTime(digits) {
     3: [[digits.slice(0, 2), digits[2] + '0'], [digits[0], digits.slice(1)]],
     4: [[digits.slice(0, 2), digits.slice(2)]],
   }[digits.length] ?? [];
-  return readings.map(([h, m]) => ({ hour: +h, minute: +m })).find(({ hour, minute }) => hour <= 23 && minute <= 59) ?? null;
+  return readings.map(([h, m]) => ({ hour: +h, minute: +m })).find(({ hour, minute }) => hour < HOURS_PER_DAY && minute < MINUTES_PER_HOUR) ?? null;
 }
 
 function timePicker(anchor, value, onPick) {
   const twelveHour = !S.use24HourTime;
   let picked = value;
-  let pm = (value ? +value.slice(0, 2) : new Date().getHours()) >= 12;
+  let pm = (value ? parseHHMM(value).hour : new Date().getHours()) >= HOURS_PER_HALF_DAY;
   let acceptedDigits = '';
   const wrap = document.createElement('div');
   wrap.className = 'tp';
   wrap.innerHTML = `
     <input class="tp-field" inputmode="numeric" maxlength="4" placeholder="Type a time">
     ${twelveHour ? '<div class="cal-quick tp-meridiem"><button data-pm="0">AM</button><button data-pm="1">PM</button></div>' : ''}
-    <div class="tp-hours ${twelveHour ? 'twelve' : ''}">${(twelveHour ? PICKER_HOURS_12 : PICKER_HOURS_24).map((h) => `<button class="day" data-h="${h}">${twelveHour ? h : String(h).padStart(2, '0')}</button>`).join('')}</div>
-    <div class="tp-minutes">${PICKER_MINUTES.map((m) => `<button class="day" data-m="${m}">:${String(m).padStart(2, '0')}</button>`).join('')}</div>
+    <div class="tp-hours ${twelveHour ? 'twelve' : ''}">${(twelveHour ? PICKER_HOURS_12 : PICKER_HOURS_24).map((h) => `<button class="day" data-h="${h}">${twelveHour ? h : padTimePart(h)}</button>`).join('')}</div>
+    <div class="tp-minutes">${PICKER_MINUTES.map((m) => `<button class="day" data-m="${m}">:${padTimePart(m)}</button>`).join('')}</div>
     <div class="pick-foot"><button class="clear">Clear</button></div>`;
   const field = wrap.querySelector('.tp-field');
 
-  const hourOfCell = (cellHour) => (twelveHour ? (cellHour % 12) + (pm ? 12 : 0) : cellHour);
-  const isTwelveHourReading = (hour) => twelveHour && hour >= 1 && hour <= 12;
+  const hourOfCell = (cellHour) => (twelveHour ? (cellHour % HOURS_PER_HALF_DAY) + (pm ? HOURS_PER_HALF_DAY : 0) : cellHour);
+  const isTwelveHourReading = (hour) => twelveHour && hour >= 1 && hour <= HOURS_PER_HALF_DAY;
   const typedTime = () => {
     const t = readTypedTime(field.value);
     if (!t) return null;
     return { hour: isTwelveHourReading(t.hour) ? hourOfCell(t.hour) : t.hour, minute: t.minute };
   };
-  const shownTime = () => typedTime() ?? (picked ? { hour: +picked.slice(0, 2), minute: +picked.slice(3) } : null);
+  const shownTime = () => typedTime() ?? (picked ? parseHHMM(picked) : null);
   const pick = (t) => { closeMenu(); onPick(toHHMM(t.hour, t.minute)); };
 
   const paint = () => {
@@ -982,7 +1041,7 @@ function timePicker(anchor, value, onPick) {
     const t = readTypedTime(field.value);
     if (field.value !== '' && !(/^\d+$/.test(field.value) && t)) { field.value = acceptedDigits; return; }
     acceptedDigits = field.value;
-    if (t && twelveHour && !isTwelveHourReading(t.hour)) pm = t.hour >= 12;
+    if (t && twelveHour && !isTwelveHourReading(t.hour)) pm = t.hour >= HOURS_PER_HALF_DAY;
     paint();
   });
 
@@ -1112,16 +1171,16 @@ function showMenu(anchor, items) {
     const b = document.createElement('button');
     b.className = 'menu-item' + (it.danger ? ' danger' : '');
     b.innerHTML = `<span class="mi-icon">${it.icon || ''}</span><span>${esc(it.label)}</span>${it.checked ? '<span class="tick">✓</span>' : ''}`;
-    if (it.disabled) { b.disabled = true; b.style.opacity = .4; b.style.cursor = 'default'; }
+    if (it.disabled) { b.disabled = true; b.style.opacity = DISABLED_MENU_ITEM_OPACITY; b.style.cursor = 'default'; }
     b.onclick = () => { closeMenu(); it.onClick?.(); };
     m.appendChild(b);
   }
   $('#menuLayer').appendChild(m);
   const r = anchor.getBoundingClientRect ? anchor.getBoundingClientRect() : { left: anchor.x, bottom: anchor.y, right: anchor.x, top: anchor.y };
-  let x = r.left, y = r.bottom + 4;
+  let x = r.left, y = r.bottom + MENU_ANCHOR_GAP_PX;
   const mw = m.offsetWidth, mh = m.offsetHeight;
-  if (x + mw > innerWidth - 12) x = Math.max(12, (r.right ?? r.left) - mw);
-  if (y + mh > innerHeight - 12) y = Math.max(12, r.top - mh - 4);
+  if (x + mw > innerWidth - MENU_VIEWPORT_MARGIN_PX) x = Math.max(MENU_VIEWPORT_MARGIN_PX, (r.right ?? r.left) - mw);
+  if (y + mh > innerHeight - MENU_VIEWPORT_MARGIN_PX) y = Math.max(MENU_VIEWPORT_MARGIN_PX, r.top - mh - MENU_ANCHOR_GAP_PX);
   m.style.left = x + 'px'; m.style.top = y + 'px';
 }
 document.addEventListener('mousedown', (e) => { if (!e.target.closest('.menu')) closeMenu(); });
@@ -1133,7 +1192,7 @@ function toast(msg, undo) {
   if (undo) el.querySelector('button').onclick = () => { undo(); el.classList.remove('show'); };
   el.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('show'), 4000);
+  toastTimer = setTimeout(() => el.classList.remove('show'), TOAST_DURATION_MS);
 }
 
 async function setPinUI(on) { $('#btnPin').classList.toggle('on', on); $('#btnPin').title = on ? 'Unpin (stop keeping on top)' : 'Keep on top'; }
@@ -1314,7 +1373,7 @@ function startWith(data) {
   if (!started) {
     started = true;
     $('.brand').insertAdjacentHTML('beforeend', '<span class="mini-count" id="miniCount"></span>');
-    setInterval(() => { renderGreeting(); renderFooter(); }, 60_000);
+    setInterval(() => { renderGreeting(); renderFooter(); }, CLOCK_REFRESH_MS);
   }
   persist();
   renderAll();
@@ -1354,10 +1413,10 @@ function waitForFolder(dir) {
   if (!api) return;
   setPinUI(await api.getPin());
   let res = { status: 'error' };
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < LOAD_ATTEMPTS; i++) {
     res = await api.load().catch(() => ({ status: 'error' }));
     if (res.status !== 'error') break;
-    await new Promise((r) => setTimeout(r, 500 * (i + 1)));
+    await new Promise((r) => setTimeout(r, LOAD_RETRY_BACKOFF_MS * (i + 1)));
   }
   if (res.status === 'error') return showLoadError();
   if (res.status === 'unavailable') return waitForFolder(res.dir);
