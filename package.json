@@ -52,7 +52,7 @@
       "shortcutName": "tasky",
       "runAfterFinish": true,
       "deleteAppDataOnUninstall": false,
-      "artifactName": "tasky-Setup-${version}.${ext}"
+      "artifactName": "tasky-${version}.${ext}"
     }
   }
 }

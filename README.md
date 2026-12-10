@@ -69,7 +69,7 @@ It's a **free and open-source alternative** to paid task widgets and desktop sti
 
 ## ⬇️ Install
 
-**[Download the latest installer](../../releases/latest)** → run `tasky-Setup-x.x.x.exe` → done.
+**[Download the latest installer](../../releases/latest)** → run `tasky-x.x.x.exe` → done.
 
 - Installs for your user account (no admin rights needed)
 - Adds a Desktop and Start Menu shortcut, and launches when setup finishes
@@ -182,7 +182,7 @@ npm run preview     # opens the UI in your browser (saves to localStorage)
 Build your own installer:
 
 ```bash
-npm run dist        # → dist/tasky-Setup-x.x.x.exe  (electron-builder, NSIS, x64)
+npm run dist        # → dist/tasky-x.x.x.exe  (electron-builder, NSIS, x64)
 ```
 
 Make it your own: the code is short and readable on purpose. Fork it, re-theme it (colours live in `src/styles/theme.css`), add your own footer scenes (the `SCENES` array in `src/daily-scenes.js`), or strip out anything you don't need.
@@ -245,7 +245,7 @@ App settings always stay in the app's data folder (`%APPDATA%\tasky\`):
 | `window.json` | Widget position, pin state, auto-start preference and the chosen tasks folder |
 | `tasky.log` | Start-up and save diagnostics |
 
-Build settings live in the `build` section of `package.json` (app ID `com.tasky.widget`, NSIS one-click, per-user, app data kept on uninstall, installer name `tasky-Setup-${version}.exe`). Window sizes are constants at the top of `main/widget-window.js` (`COLLAPSED_WIDTH`, `EXPANDED_WIDTH`, `MINI_HEIGHT`, `SCREEN_MARGIN`).
+Build settings live in the `build` section of `package.json` (app ID `com.tasky.widget`, NSIS one-click, per-user, app data kept on uninstall, installer name `tasky-${version}.exe`). Window sizes are constants at the top of `main/widget-window.js` (`COLLAPSED_WIDTH`, `EXPANDED_WIDTH`, `MINI_HEIGHT`, `SCREEN_MARGIN`).
 
 ## 🗺️ Roadmap
 
