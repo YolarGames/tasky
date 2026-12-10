@@ -419,29 +419,8 @@ body.mini .mini-count { display: inline; }
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
 
-.status-pill {
-  flex: none; display: inline-flex; align-items: center; gap: 6px;
-  height: 24px; padding: 0 9px 0 8px; border-radius: 7px;
-  font-size: 12px; font-weight: 500; white-space: nowrap;
-  transition: background .2s, color .2s, transform .2s var(--spring), box-shadow .2s;
-}
-.status-pill:hover { transform: scale(1.04); box-shadow: 0 0 0 3px var(--status-pill-hover-ring); }
-.status-pill:active { transform: scale(.95); }
-.status-pill .status-dot { width: 7px; height: 7px; border-radius: 50%; flex: none; }
-.status-todo { background: var(--status-todo-background); color: var(--status-todo-text); }
-.status-todo .status-dot { background: var(--status-todo-dot); }
-.status-progress { background: var(--status-progress-background); color: var(--status-progress-text); }
-.status-progress .status-dot { background: var(--blue); animation: pulse 1.6s ease-in-out infinite; }
-@keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--blue) 45%, transparent); } 50% { box-shadow: 0 0 0 4px transparent; } }
-.status-done { background: var(--status-done-background); color: var(--status-done-text); }
-.status-done .status-dot { background: var(--green); }
-.status-pill.swap { animation: pop .4s var(--spring); }
-.status-pill.large { height: 26px; font-size: 12.5px; padding: 0 11px 0 9px; }
-.status-pill.icon-only { width: 18px; height: 18px; padding: 0; justify-content: center; border-radius: 5px; vertical-align: middle; }
-.status-pill.icon-only:hover { transform: none; box-shadow: none; }
 #detailStatus { padding: 0; margin: 0; }
 #detailStatus:hover { background: none; }
-.done .status-pill { opacity: .8; }
 
 .completed-toggle { list-style: none; margin: 8px 0 2px; animation: taskIn .35s var(--ease) both; }
 .completed-toggle button {
