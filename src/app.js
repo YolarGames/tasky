@@ -6,6 +6,7 @@ import { api } from './desktop-bridge.js';
 import { fitTextareaHeight, select } from './element-helpers.js';
 import { renderGreeting } from './greeting.js';
 import { escapeHtml } from './html-escaping.js';
+import { enableRowReordering } from './list-reordering.js';
 import { showDatePicker } from './pickers/date-picker.js';
 import { showTimePicker } from './pickers/time-picker.js';
 import { closeMenu, initPopupMenu, showMenu } from './popup-menu.js';
@@ -92,10 +93,10 @@ function scrollTabsNearEdges(event) {
 }
 const findTaskDropTab = (event) => {
   const tab = event.target.closest('.tab[data-id]');
-  return tab && tab.dataset.id !== draggedTask.categoryId ? tab : null;
+  return tab && tab.dataset.id !== getDraggedTask().categoryId ? tab : null;
 };
 tabsElement.addEventListener('dragover', (event) => {
-  if (draggedTask) {
+  if (getDraggedTask()) {
     scrollTabsNearEdges(event);
     clearTabDropIntoMarks();
     const tab = findTaskDropTab(event); if (!tab) return;
@@ -112,12 +113,12 @@ tabsElement.addEventListener('dragover', (event) => {
   scrollTabsNearEdges(event);
 });
 tabsElement.addEventListener('dragleave', (event) => {
-  if (draggedTask && !tabsElement.contains(event.relatedTarget)) clearTabDropIntoMarks();
+  if (getDraggedTask() && !tabsElement.contains(event.relatedTarget)) clearTabDropIntoMarks();
 });
 tabsElement.addEventListener('drop', (event) => {
-  if (draggedTask) {
+  if (getDraggedTask()) {
     event.preventDefault();
-    const taskId = draggedTask.id;
+    const taskId = getDraggedTask().id;
     const categoryId = findTaskDropTab(event).dataset.id;
     endTaskDrag();
     moveTaskToCategory(taskId, categoryId);
@@ -380,56 +381,27 @@ taskListElement.addEventListener('contextmenu', (event) => {
   showTaskMenu(row.dataset.id, { x: event.clientX, y: event.clientY });
 });
 
-let draggedTask = null;
-
 const canReorderOnto = (dragged, target) =>
   target !== dragged &&
   dragged.status !== 'done' &&
   target.status === dragged.status &&
   priorityOf(target) === priorityOf(dragged);
-const isBefore = (first, second) => state.tasks.indexOf(first) < state.tasks.indexOf(second);
 
-function reorderTask(dragged, target) {
-  const goesAfter = isBefore(dragged, target);
-  state.tasks.splice(state.tasks.indexOf(dragged), 1);
-  state.tasks.splice(state.tasks.indexOf(target) + (goesAfter ? 1 : 0), 0, dragged);
-  scheduleSave();
-  renderTaskList({ animate: true });
+let taskRowReordering = null;
+const getDraggedTask = () => taskRowReordering.getDraggedItem();
+const endTaskDrag = () => taskRowReordering.endDrag();
+
+function enableTaskRowReordering() {
+  taskRowReordering = enableRowReordering({
+    list: taskListElement,
+    rowSelector: '.task',
+    getItems: () => state.tasks,
+    findItem: getTask,
+    canReorder: canReorderOnto,
+    onReorder: () => { scheduleSave(); renderTaskList({ animate: true }); },
+    onDragEnd: clearTabDropIntoMarks,
+  });
 }
-
-const clearRowDropMarks = (list) => list.querySelectorAll('.drop-above, .drop-below').forEach((row) => row.classList.remove('drop-above', 'drop-below'));
-function endTaskDrag() {
-  draggedTask = null;
-  clearRowDropMarks(taskListElement);
-  taskListElement.querySelectorAll('.task.dragging').forEach((row) => row.classList.remove('dragging'));
-  clearTabDropIntoMarks();
-}
-
-taskListElement.addEventListener('dragstart', (event) => {
-  const row = event.target.closest('.task'); if (!row) return;
-  draggedTask = getTask(row.dataset.id);
-  event.dataTransfer.effectAllowed = 'move';
-  event.dataTransfer.setData('text/plain', draggedTask.id);
-  row.addEventListener('dragend', endTaskDrag, { once: true });
-  requestAnimationFrame(() => row.classList.add('dragging'));
-});
-taskListElement.addEventListener('dragover', (event) => {
-  if (!draggedTask) return;
-  clearRowDropMarks(taskListElement);
-  const row = event.target.closest('.task'); if (!row) return;
-  const target = getTask(row.dataset.id);
-  if (!canReorderOnto(draggedTask, target)) return;
-  event.preventDefault();
-  row.classList.add(isBefore(draggedTask, target) ? 'drop-below' : 'drop-above');
-});
-taskListElement.addEventListener('drop', (event) => {
-  if (!draggedTask) return;
-  event.preventDefault();
-  const dragged = draggedTask;
-  const target = getTask(event.target.closest('.task').dataset.id);
-  endTaskDrag();
-  reorderTask(dragged, target);
-});
 
 function onStatusChanged(taskId, status, wasDone) {
   const justCompleted = status === 'done' && !wasDone;
@@ -747,45 +719,15 @@ subtaskListElement.addEventListener('keydown', (event) => {
   if (event.key === 'Enter' && event.target.classList.contains('subtask-text')) { event.preventDefault(); event.target.blur(); }
 });
 
-let draggedSubtaskId = null;
-const subtaskIndex = (subtaskId) => getTask(openTaskId).subtasks.findIndex((subtask) => subtask.id === subtaskId);
-function endSubtaskDrag() {
-  draggedSubtaskId = null;
-  clearRowDropMarks(subtaskListElement);
-  subtaskListElement.querySelectorAll('.subtask.dragging').forEach((row) => row.classList.remove('dragging'));
+function enableSubtaskRowReordering() {
+  enableRowReordering({
+    list: subtaskListElement,
+    rowSelector: '.subtask',
+    getItems: () => getTask(openTaskId).subtasks,
+    findItem: getOpenTaskSubtask,
+    onReorder: () => { scheduleSave(); renderSubtasks(); },
+  });
 }
-function reorderSubtask(draggedId, targetId) {
-  const subtasks = getTask(openTaskId).subtasks;
-  const goesAfter = subtaskIndex(draggedId) < subtaskIndex(targetId);
-  const [dragged] = subtasks.splice(subtaskIndex(draggedId), 1);
-  subtasks.splice(subtaskIndex(targetId) + (goesAfter ? 1 : 0), 0, dragged);
-  scheduleSave();
-  renderSubtasks();
-}
-
-subtaskListElement.addEventListener('dragstart', (event) => {
-  const row = event.target.closest('.subtask'); if (!row) return;
-  draggedSubtaskId = row.dataset.id;
-  event.dataTransfer.effectAllowed = 'move';
-  event.dataTransfer.setData('text/plain', draggedSubtaskId);
-  row.addEventListener('dragend', endSubtaskDrag, { once: true });
-  requestAnimationFrame(() => row.classList.add('dragging'));
-});
-subtaskListElement.addEventListener('dragover', (event) => {
-  if (!draggedSubtaskId) return;
-  clearRowDropMarks(subtaskListElement);
-  const row = event.target.closest('.subtask'); if (!row || row.dataset.id === draggedSubtaskId) return;
-  event.preventDefault();
-  row.classList.add(subtaskIndex(draggedSubtaskId) < subtaskIndex(row.dataset.id) ? 'drop-below' : 'drop-above');
-});
-subtaskListElement.addEventListener('drop', (event) => {
-  if (!draggedSubtaskId) return;
-  event.preventDefault();
-  const draggedId = draggedSubtaskId;
-  const targetId = event.target.closest('.subtask').dataset.id;
-  endSubtaskDrag();
-  reorderSubtask(draggedId, targetId);
-});
 
 select('#detailCloseButton').onclick = closeDetail;
 select('#detailMoreButton').onclick = (event) => showTaskMenu(openTaskId, event.currentTarget, { offerOpenDetails: false });
@@ -1012,6 +954,8 @@ function waitForFolder(folder) {
   if (!api) return;
   initPopupMenu();
   initDailyScenes();
+  enableTaskRowReordering();
+  enableSubtaskRowReordering();
   renderPinButton(await api.isPinned());
   let result = { status: 'error' };
   for (let attempt = 0; attempt < LOAD_ATTEMPTS; attempt++) {
