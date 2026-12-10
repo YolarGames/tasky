@@ -12,6 +12,7 @@ import { clearCompleted, focusAddTaskInput, initAddTaskForm } from './task-actio
 import { closeDetail, initTaskDetailPanel, openTaskId, renderCreated, renderDateTime } from './task-detail-panel.js';
 import { EMPTY_LIST_HTML, initTaskListView, renderTaskList } from './task-list-view.js';
 import { adoptData, createSampleData, enableSaving, saveNow, scheduleSave, state } from './task-store.js';
+import { applyTheme, createThemeMenuRow, initTheme } from './theme.js';
 import { showToast } from './toast.js';
 
 const CLOCK_REFRESH_MS = 60_000;
@@ -77,29 +78,6 @@ function toggleDailyProgress() {
   renderDailyProgress();
 }
 
-const THEMES = [{ name: 'light', icon: '☀️' }, { name: 'dark', icon: '🌙' }];
-const systemDarkThemeQuery = matchMedia('(prefers-color-scheme: dark)');
-const getCurrentTheme = () => state?.theme ?? (systemDarkThemeQuery.matches ? 'dark' : 'light');
-function applyTheme() { document.documentElement.dataset.theme = getCurrentTheme(); }
-systemDarkThemeQuery.addEventListener('change', applyTheme);
-applyTheme();
-
-function setTheme(theme) {
-  state.theme = theme;
-  scheduleSave();
-  applyTheme();
-}
-
-function createThemeMenuRow() {
-  const row = document.createElement('div');
-  row.className = 'menu-item theme-row';
-  row.innerHTML = `<span class="menu-item-icon">🎨</span><span>Theme</span>
-    <span class="theme-switch">${THEMES.map((theme) => `<button data-theme-option="${theme.name}">${theme.icon}</button>`).join('')}</span>`;
-  const paint = () => row.querySelectorAll('[data-theme-option]').forEach((button) => button.classList.toggle('on', button.dataset.themeOption === getCurrentTheme()));
-  row.querySelectorAll('[data-theme-option]').forEach((button) => button.onclick = () => { setTheme(button.dataset.themeOption); paint(); });
-  paint();
-  return row;
-}
 
 function toggle24HourTime() {
   state.use24HourTime = !state.use24HourTime;
@@ -224,6 +202,7 @@ function waitForFolder(folder) {
 }
 
 (async function init() {
+  initTheme();
   if (!api) return;
   window.addEventListener('beforeunload', saveNow);
   initPopupMenu();
