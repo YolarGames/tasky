@@ -2,10 +2,10 @@ const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage, screen, globalShor
 const path = require('path');
 const fs = require('fs');
 
-const COLLAPSED_W = 400;
-const EXPANDED_W = 780;
-const MINI_H = 78;
-const MARGIN = 16;
+const COLLAPSED_WIDTH = 400;
+const EXPANDED_WIDTH = 780;
+const MINI_HEIGHT = 78;
+const SCREEN_MARGIN = 16;
 const SHADOW_GUTTER = 10;
 const DEFAULT_HEIGHT = 860;
 const OFFSCREEN_TOLERANCE = 50;
@@ -24,73 +24,83 @@ const JSON_INDENT = 2;
 const ISO_DATE_LENGTH = 10;
 const DAILY_BACKUPS_KEPT = 7;
 
-let win = null;
+const DATA_FILE_NAME = 'tasky.json';
+const BACKUP_FILE_NAME = 'tasky.bak.json';
+const BACKUPS_FOLDER_NAME = 'backups';
+const DAILY_BACKUP_PREFIX = 'tasky-';
+const LOG_FILE_NAME = 'tasky.log';
+const PREFERENCES_FILE_NAME = 'window.json';
+const TEMP_SUFFIX = '.tmp';
+
+let mainWindow = null;
 let tray = null;
-let expanded = false;
+let isExpanded = false;
 let expandSide = 'right';
-let mini = false;
+let isMini = false;
 let fullHeight = DEFAULT_HEIGHT;
 let minHeight = 0;
 let resizeDrag = null;
 
-const userFile = (name) => path.join(app.getPath('userData'), name);
-const dataDir = () => prefs.dataDir || app.getPath('userData');
-const dataFile = (name) => path.join(dataDir(), name);
-const DATA = 'tasky.json';
-const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT)), 0, 0, ms);
+const userDataPath = (fileName) => path.join(app.getPath('userData'), fileName);
+const getDataFolder = () => preferences.dataDir || app.getPath('userData');
+const dataFolderPath = (fileName) => path.join(getDataFolder(), fileName);
+const blockFor = (milliseconds) => Atomics.wait(new Int32Array(new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT)), 0, 0, milliseconds);
+const toJson = (data) => JSON.stringify(data, null, JSON_INDENT);
+const isTaskData = (data) => data && Array.isArray(data.categories) && Array.isArray(data.tasks);
 
-function log(...args) {
-  const line = `[${new Date().toISOString()}] ${args.join(' ')}\n`;
+function log(...parts) {
+  const line = `[${new Date().toISOString()}] ${parts.join(' ')}\n`;
   try {
-    const f = userFile('tasky.log');
-    if (fs.existsSync(f) && fs.statSync(f).size > LOG_MAX_BYTES) fs.renameSync(f, f + '.old');
-    fs.appendFileSync(f, line);
+    const logFile = userDataPath(LOG_FILE_NAME);
+    if (fs.existsSync(logFile) && fs.statSync(logFile).size > LOG_MAX_BYTES) fs.renameSync(logFile, logFile + '.old');
+    fs.appendFileSync(logFile, line);
   } catch {}
 }
 
-function retry(fn, label, tries = FILE_RETRY_ATTEMPTS) {
-  for (let i = 1; ; i++) {
-    try { return fn(); } catch (err) {
-      if (i >= tries) { log(label, 'FAILED:', err.code || '', err.message); throw err; }
-      sleep(FILE_RETRY_BACKOFF_MS * i);
+function withRetries(operation, label, attempts = FILE_RETRY_ATTEMPTS) {
+  for (let attempt = 1; ; attempt++) {
+    try { return operation(); } catch (error) {
+      if (attempt >= attempts) { log(label, 'FAILED:', error.code || '', error.message); throw error; }
+      blockFor(FILE_RETRY_BACKOFF_MS * attempt);
     }
   }
 }
 
-function readJSON(name, fallback) {
-  try { return JSON.parse(fs.readFileSync(userFile(name), 'utf8')); } catch { return fallback; }
+function readUserJson(fileName, fallback) {
+  try { return JSON.parse(fs.readFileSync(userDataPath(fileName), 'utf8')); } catch { return fallback; }
 }
 
-function writeFileSafe(file, text) {
-  retry(() => fs.writeFileSync(file + '.tmp', text), 'write tmp ' + path.basename(file));
+function writeFileAtomically(file, text) {
+  const tempFile = file + TEMP_SUFFIX;
+  withRetries(() => fs.writeFileSync(tempFile, text), 'write tmp ' + path.basename(file));
   try {
-    retry(() => fs.renameSync(file + '.tmp', file), 'rename ' + path.basename(file), RENAME_RETRY_ATTEMPTS);
+    withRetries(() => fs.renameSync(tempFile, file), 'rename ' + path.basename(file), RENAME_RETRY_ATTEMPTS);
   } catch {
-    retry(() => fs.writeFileSync(file, text), 'direct write ' + path.basename(file));
-    try { fs.unlinkSync(file + '.tmp'); } catch {}
+    withRetries(() => fs.writeFileSync(file, text), 'direct write ' + path.basename(file));
+    try { fs.unlinkSync(tempFile); } catch {}
   }
 }
-function writeJSON(name, data) {
-  writeFileSafe(userFile(name), JSON.stringify(data, null, JSON_INDENT));
+function writeUserJson(fileName, data) {
+  writeFileAtomically(userDataPath(fileName), toJson(data));
 }
 
 function loadData() {
-  const res = loadDataFrom(dataDir());
-  if (res.status === 'ok') backupOnce(res.data);
-  if (res.status === 'empty' && prefs.dataDir) return { status: 'unavailable', dir: prefs.dataDir };
-  return res;
+  const result = loadDataFrom(getDataFolder());
+  if (result.status === 'ok') backupOnce(result.data);
+  if (result.status === 'empty' && preferences.dataDir) return { status: 'unavailable', dir: preferences.dataDir };
+  return result;
 }
 
-function loadDataFrom(dir) {
-  const file = path.join(dir, DATA);
-  const candidates = [file, file + '.tmp', path.join(dir, 'tasky.bak.json')];
-  if (!candidates.some((f) => fs.existsSync(f))) { log('load: no data yet (first run)'); return { status: 'empty' }; }
-  for (const f of candidates) {
-    if (!fs.existsSync(f)) continue;
+function loadDataFrom(folder) {
+  const dataFile = path.join(folder, DATA_FILE_NAME);
+  const candidates = [dataFile, dataFile + TEMP_SUFFIX, path.join(folder, BACKUP_FILE_NAME)];
+  if (!candidates.some((candidate) => fs.existsSync(candidate))) { log('load: no data yet (first run)'); return { status: 'empty' }; }
+  for (const candidate of candidates) {
+    if (!fs.existsSync(candidate)) continue;
     try {
-      const data = retry(() => JSON.parse(fs.readFileSync(f, 'utf8')), 'read ' + path.basename(f), READ_RETRY_ATTEMPTS);
-      if (data && Array.isArray(data.categories) && Array.isArray(data.tasks)) {
-        if (f !== file) log('load: recovered from', path.basename(f));
+      const data = withRetries(() => JSON.parse(fs.readFileSync(candidate, 'utf8')), 'read ' + path.basename(candidate), READ_RETRY_ATTEMPTS);
+      if (isTaskData(data)) {
+        if (candidate !== dataFile) log('load: recovered from', path.basename(candidate));
         return { status: 'ok', data };
       }
     } catch {}
@@ -99,44 +109,44 @@ function loadDataFrom(dir) {
   return { status: 'error' };
 }
 
-let backedUp = false;
+let backedUpThisSession = false;
 function backupOnce(data) {
-  if (backedUp) return;
-  backedUp = true;
+  if (backedUpThisSession) return;
+  backedUpThisSession = true;
   try {
-    const text = JSON.stringify(data, null, JSON_INDENT);
-    writeFileSafe(dataFile('tasky.bak.json'), text);
-    const dir = dataFile('backups');
-    fs.mkdirSync(dir, { recursive: true });
-    const day = new Date().toISOString().slice(0, ISO_DATE_LENGTH);
-    fs.writeFileSync(path.join(dir, `tasky-${day}.json`), text);
-    fs.readdirSync(dir).filter((n) => n.startsWith('tasky-')).sort().slice(0, -DAILY_BACKUPS_KEPT)
-      .forEach((n) => fs.unlinkSync(path.join(dir, n)));
-  } catch (err) { log('backup failed:', err.message); }
+    const text = toJson(data);
+    writeFileAtomically(dataFolderPath(BACKUP_FILE_NAME), text);
+    const backupsFolder = dataFolderPath(BACKUPS_FOLDER_NAME);
+    fs.mkdirSync(backupsFolder, { recursive: true });
+    const today = new Date().toISOString().slice(0, ISO_DATE_LENGTH);
+    fs.writeFileSync(path.join(backupsFolder, `${DAILY_BACKUP_PREFIX}${today}.json`), text);
+    fs.readdirSync(backupsFolder).filter((fileName) => fileName.startsWith(DAILY_BACKUP_PREFIX)).sort().slice(0, -DAILY_BACKUPS_KEPT)
+      .forEach((fileName) => fs.unlinkSync(path.join(backupsFolder, fileName)));
+  } catch (error) { log('backup failed:', error.message); }
 }
 
-let lastData = null;
+let lastSavedData = null;
 function saveData(data) {
-  if (!data || !Array.isArray(data.categories) || !Array.isArray(data.tasks)) { log('save: rejected invalid data'); return false; }
-  lastData = data;
-  try { writeFileSafe(dataFile(DATA), JSON.stringify(data, null, JSON_INDENT)); return true; } catch { return false; }
+  if (!isTaskData(data)) { log('save: rejected invalid data'); return false; }
+  lastSavedData = data;
+  try { writeFileAtomically(dataFolderPath(DATA_FILE_NAME), toJson(data)); return true; } catch { return false; }
 }
 
-let prefs = readJSON('window.json', {});
-const savePrefs = () => writeJSON('window.json', prefs);
-if (!prefs.v2) { prefs.pinned = false; prefs.v2 = true; app.whenReady().then(savePrefs); }
+let preferences = readUserJson(PREFERENCES_FILE_NAME, {});
+const savePreferences = () => writeUserJson(PREFERENCES_FILE_NAME, preferences);
+if (!preferences.v2) { preferences.pinned = false; preferences.v2 = true; app.whenReady().then(savePreferences); }
 
-function loginOpts() {
+function loginItemOptions() {
   return app.isPackaged ? {} : { path: process.execPath, args: [path.resolve(__dirname)] };
 }
 function getAutoStart() {
-  return app.getLoginItemSettings(loginOpts()).openAtLogin;
+  return app.getLoginItemSettings(loginItemOptions()).openAtLogin;
 }
-function setAutoStart(on) {
-  app.setLoginItemSettings({ ...loginOpts(), openAtLogin: on });
-  prefs.autoStart = on;
-  prefs.autoStartExe = process.execPath;
-  savePrefs();
+function setAutoStart(enabled) {
+  app.setLoginItemSettings({ ...loginItemOptions(), openAtLogin: enabled });
+  preferences.autoStart = enabled;
+  preferences.autoStartExe = process.execPath;
+  savePreferences();
   buildTrayMenu();
 }
 
@@ -148,26 +158,27 @@ function workAreaFor(bounds) {
   return screen.getDisplayMatching(bounds).workArea;
 }
 
-function createWindow() {
-  const wa = screen.getPrimaryDisplay().workArea;
-  fullHeight = prefs.height ? Math.min(prefs.height, wa.height) : Math.min(DEFAULT_HEIGHT, wa.height - MARGIN * 2);
+function isOnConnectedScreen(position) {
+  return screen.getAllDisplays().some(({ workArea }) =>
+    position.x >= workArea.x - OFFSCREEN_TOLERANCE && position.x < workArea.x + workArea.width - OFFSCREEN_TOLERANCE &&
+    position.y >= workArea.y - OFFSCREEN_TOLERANCE && position.y < workArea.y + workArea.height - OFFSCREEN_TOLERANCE);
+}
 
-  let x = wa.x + wa.width - COLLAPSED_W - MARGIN + SHADOW_GUTTER;
-  let y = wa.y + MARGIN;
-  if (prefs.bounds) {
-    const onScreen = screen.getAllDisplays().some((d) => {
-      const a = d.workArea;
-      return prefs.bounds.x >= a.x - OFFSCREEN_TOLERANCE && prefs.bounds.x < a.x + a.width - OFFSCREEN_TOLERANCE &&
-             prefs.bounds.y >= a.y - OFFSCREEN_TOLERANCE && prefs.bounds.y < a.y + a.height - OFFSCREEN_TOLERANCE;
-    });
-    if (onScreen) ({ x, y } = prefs.bounds);
-    const a = screen.getDisplayMatching({ x, y, width: COLLAPSED_W, height: fullHeight }).workArea;
-    y = Math.max(a.y, Math.min(y, a.y + a.height - fullHeight));
+function createWindow() {
+  const primaryWorkArea = screen.getPrimaryDisplay().workArea;
+  fullHeight = preferences.height ? Math.min(preferences.height, primaryWorkArea.height) : Math.min(DEFAULT_HEIGHT, primaryWorkArea.height - SCREEN_MARGIN * 2);
+
+  let x = primaryWorkArea.x + primaryWorkArea.width - COLLAPSED_WIDTH - SCREEN_MARGIN + SHADOW_GUTTER;
+  let y = primaryWorkArea.y + SCREEN_MARGIN;
+  if (preferences.bounds) {
+    if (isOnConnectedScreen(preferences.bounds)) ({ x, y } = preferences.bounds);
+    const workArea = workAreaFor({ x, y, width: COLLAPSED_WIDTH, height: fullHeight });
+    y = Math.max(workArea.y, Math.min(y, workArea.y + workArea.height - fullHeight));
   }
 
-  win = new BrowserWindow({
+  mainWindow = new BrowserWindow({
     x, y,
-    width: COLLAPSED_W,
+    width: COLLAPSED_WIDTH,
     height: fullHeight,
     frame: false,
     transparent: true,
@@ -176,7 +187,7 @@ function createWindow() {
     fullscreenable: false,
     skipTaskbar: true,
     hasShadow: false,
-    alwaysOnTop: !!prefs.pinned,
+    alwaysOnTop: !!preferences.pinned,
     show: false,
     icon: appIcon(WINDOW_ICON_SIZE),
     title: 'tasky',
@@ -187,199 +198,213 @@ function createWindow() {
     },
   });
 
-  win.loadFile(path.join(__dirname, 'src', 'index.html'));
-  win.once('ready-to-show', () => win.show());
+  mainWindow.loadFile(path.join(__dirname, 'src', 'index.html'));
+  mainWindow.once('ready-to-show', () => mainWindow.show());
 
-  let reloads = 0;
-  win.webContents.on('preload-error', (_e, p, err) => log('preload error:', p, err && err.message));
-  win.webContents.on('render-process-gone', (_e, d) => { log('renderer gone:', d.reason); if (!app.isQuitting) win.reload(); });
-  win.webContents.on('did-finish-load', async () => {
-    const ok = await win.webContents.executeJavaScript('!!window.tasky').catch(() => false);
-    if (!ok) {
-      log('bridge missing after load, reload #' + (reloads + 1));
-      if (reloads++ < BRIDGE_RELOAD_ATTEMPTS) setTimeout(() => win.reload(), BRIDGE_RELOAD_BACKOFF_MS * reloads);
+  let bridgeReloads = 0;
+  mainWindow.webContents.on('preload-error', (_event, preloadPath, error) => log('preload error:', preloadPath, error && error.message));
+  mainWindow.webContents.on('render-process-gone', (_event, details) => { log('renderer gone:', details.reason); if (!app.isQuitting) mainWindow.reload(); });
+  mainWindow.webContents.on('did-finish-load', async () => {
+    const bridgeReady = await mainWindow.webContents.executeJavaScript('!!window.tasky').catch(() => false);
+    if (!bridgeReady) {
+      log('bridge missing after load, reload #' + (bridgeReloads + 1));
+      if (bridgeReloads++ < BRIDGE_RELOAD_ATTEMPTS) setTimeout(() => mainWindow.reload(), BRIDGE_RELOAD_BACKOFF_MS * bridgeReloads);
     }
   });
-  win.on('session-end', () => { log('windows session ending'); if (lastData) saveData(lastData); });
+  mainWindow.on('session-end', () => { log('windows session ending'); if (lastSavedData) saveData(lastSavedData); });
 
-  win.on('moved', rememberPosition);
+  mainWindow.on('moved', rememberCollapsedPosition);
 
-  win.on('close', (e) => {
-    if (!app.isQuitting) { e.preventDefault(); win.hide(); }
+  mainWindow.on('close', (event) => {
+    if (!app.isQuitting) { event.preventDefault(); mainWindow.hide(); }
   });
 }
 
-function rememberPosition() {
-  const b = win.getBounds();
-  const cx = expanded && expandSide === 'left' ? b.x + (EXPANDED_W - COLLAPSED_W) : b.x;
-  prefs.bounds = { x: cx, y: b.y };
-  savePrefs();
+const EXPANSION_WIDTH = EXPANDED_WIDTH - COLLAPSED_WIDTH;
+
+function rememberCollapsedPosition() {
+  const bounds = mainWindow.getBounds();
+  const collapsedX = isExpanded && expandSide === 'left' ? bounds.x + EXPANSION_WIDTH : bounds.x;
+  preferences.bounds = { x: collapsedX, y: bounds.y };
+  savePreferences();
 }
 
-function setBounds(b) {
-  win.setResizable(true);
-  win.setBounds(b);
-  win.setResizable(false);
+function setBounds(bounds) {
+  mainWindow.setResizable(true);
+  mainWindow.setBounds(bounds);
+  mainWindow.setResizable(false);
 }
 
-function toggleShow() {
-  if (!win) return;
-  if (win.isVisible() && win.isFocused()) win.hide();
-  else { win.show(); win.focus(); }
+function showAndFocus() {
+  mainWindow.show();
+  mainWindow.focus();
+}
+
+function toggleVisibility() {
+  if (!mainWindow) return;
+  if (mainWindow.isVisible() && mainWindow.isFocused()) mainWindow.hide();
+  else showAndFocus();
+}
+
+function quitApp() {
+  app.isQuitting = true;
+  app.quit();
 }
 
 function buildTrayMenu() {
   if (!tray) return;
   tray.setContextMenu(Menu.buildFromTemplate([
-    { label: 'Show tasky', click: () => { win.show(); win.focus(); } },
-    { label: 'Hide', click: () => win.hide() },
+    { label: 'Show tasky', click: showAndFocus },
+    { label: 'Hide', click: () => mainWindow.hide() },
     { type: 'separator' },
-    { label: 'Start with Windows', type: 'checkbox', checked: getAutoStart(), click: (m) => setAutoStart(m.checked) },
-    { label: 'Always on top', type: 'checkbox', checked: !!prefs.pinned, click: (m) => setPinned(m.checked) },
-    { label: 'Change tasks folder…', click: () => { win.show(); win.focus(); win.webContents.send('data:change-folder-requested'); } },
+    { label: 'Start with Windows', type: 'checkbox', checked: getAutoStart(), click: (menuItem) => setAutoStart(menuItem.checked) },
+    { label: 'Always on top', type: 'checkbox', checked: !!preferences.pinned, click: (menuItem) => setPinned(menuItem.checked) },
+    { label: 'Change tasks folder…', click: () => { showAndFocus(); mainWindow.webContents.send('data:change-folder-requested'); } },
     { label: 'Reset position', click: resetPosition },
     { type: 'separator' },
-    { label: 'Quit', click: () => { app.isQuitting = true; app.quit(); } },
+    { label: 'Quit', click: quitApp },
   ]));
 }
 
 async function changeDataFolder() {
-  const pick = await dialog.showOpenDialog(win, { title: 'Choose tasks folder', defaultPath: dataDir(), properties: ['openDirectory', 'createDirectory'] });
-  if (pick.canceled) return { status: 'canceled' };
-  const dir = pick.filePaths[0];
-  const found = loadDataFrom(dir);
+  const selection = await dialog.showOpenDialog(mainWindow, { title: 'Choose tasks folder', defaultPath: getDataFolder(), properties: ['openDirectory', 'createDirectory'] });
+  if (selection.canceled) return { status: 'canceled' };
+  const folder = selection.filePaths[0];
+  const found = loadDataFrom(folder);
   if (found.status === 'error') {
-    await dialog.showMessageBox(win, { type: 'error', title: 'tasky', message: 'Couldn’t read the tasks in that folder.', detail: `${path.join(dir, DATA)} is damaged or isn’t a tasky file.\n\nYour tasks are still saved in ${dataDir()}` });
+    await dialog.showMessageBox(mainWindow, { type: 'error', title: 'tasky', message: 'Couldn’t read the tasks in that folder.', detail: `${path.join(folder, DATA_FILE_NAME)} is damaged or isn’t a tasky file.\n\nYour tasks are still saved in ${getDataFolder()}` });
     return { status: 'error' };
   }
   if (found.status === 'empty') {
-    if (!lastData) {
-      await dialog.showMessageBox(win, { type: 'error', title: 'tasky', message: 'That folder has no tasks.', detail: `Your tasks haven't loaded yet, so there is nothing to copy into ${dir}.\n\nPick a folder that has a tasky.json.` });
+    if (!lastSavedData) {
+      await dialog.showMessageBox(mainWindow, { type: 'error', title: 'tasky', message: 'That folder has no tasks.', detail: `Your tasks haven't loaded yet, so there is nothing to copy into ${folder}.\n\nPick a folder that has a tasky.json.` });
       return { status: 'error' };
     }
-    try { writeFileSafe(path.join(dir, DATA), JSON.stringify(lastData, null, JSON_INDENT)); } catch (err) {
-      await dialog.showMessageBox(win, { type: 'error', title: 'tasky', message: 'Couldn’t save tasks in that folder.', detail: `${err.message}\n\nYour tasks are still saved in ${dataDir()}` });
+    try { writeFileAtomically(path.join(folder, DATA_FILE_NAME), toJson(lastSavedData)); } catch (error) {
+      await dialog.showMessageBox(mainWindow, { type: 'error', title: 'tasky', message: 'Couldn’t save tasks in that folder.', detail: `${error.message}\n\nYour tasks are still saved in ${getDataFolder()}` });
       return { status: 'error' };
     }
   }
-  prefs.dataDir = dir;
-  savePrefs();
-  log('data folder:', dir, found.status === 'ok' ? '(loaded existing tasks)' : '(copied current tasks)');
-  if (found.status === 'ok') lastData = found.data;
-  backedUp = false;
-  backupOnce(lastData);
-  return found.status === 'ok' ? { status: 'loaded', dir, data: found.data } : { status: 'copied', dir };
+  preferences.dataDir = folder;
+  savePreferences();
+  log('data folder:', folder, found.status === 'ok' ? '(loaded existing tasks)' : '(copied current tasks)');
+  if (found.status === 'ok') lastSavedData = found.data;
+  backedUpThisSession = false;
+  backupOnce(lastSavedData);
+  return found.status === 'ok' ? { status: 'loaded', dir: folder, data: found.data } : { status: 'copied', dir: folder };
 }
 
-function setPinned(on) {
-  prefs.pinned = on;
-  savePrefs();
-  win.setAlwaysOnTop(on);
-  win.webContents.send('pinned-changed', on);
+function setPinned(pinned) {
+  preferences.pinned = pinned;
+  savePreferences();
+  mainWindow.setAlwaysOnTop(pinned);
+  mainWindow.webContents.send('pinned-changed', pinned);
   buildTrayMenu();
 }
 
 function resetPosition() {
-  const wa = screen.getPrimaryDisplay().workArea;
-  const w = win.getBounds().width;
-  setBounds({ x: wa.x + wa.width - w - MARGIN + SHADOW_GUTTER, y: wa.y + MARGIN, width: w, height: win.getBounds().height });
+  const workArea = screen.getPrimaryDisplay().workArea;
+  const { width, height } = mainWindow.getBounds();
+  setBounds({ x: workArea.x + workArea.width - width - SCREEN_MARGIN + SHADOW_GUTTER, y: workArea.y + SCREEN_MARGIN, width, height });
   expandSide = 'left';
-  win.emit('moved');
-  win.show();
+  mainWindow.emit('moved');
+  mainWindow.show();
+}
+
+function sideWithRoomToExpand(bounds) {
+  const workArea = workAreaFor(bounds);
+  return bounds.x + EXPANDED_WIDTH <= workArea.x + workArea.width ? 'right' : 'left';
 }
 
 ipcMain.handle('data:load', () => loadData());
-ipcMain.on('data:save', (_e, data) => saveData(data));
-ipcMain.on('data:save-sync', (e, data) => { e.returnValue = saveData(data); });
+ipcMain.on('data:save', (_event, data) => saveData(data));
+ipcMain.on('data:save-sync', (event, data) => { event.returnValue = saveData(data); });
 ipcMain.handle('data:change-folder', () => changeDataFolder());
-ipcMain.on('app:open-data', () => shell.openPath(dataDir()));
+ipcMain.on('app:open-data', () => shell.openPath(getDataFolder()));
 
-ipcMain.handle('win:expand-side', () => {
-  const b = win.getBounds();
-  const wa = workAreaFor(b);
-  return b.x + EXPANDED_W <= wa.x + wa.width ? 'right' : 'left';
-});
+ipcMain.handle('win:expand-side', () => sideWithRoomToExpand(mainWindow.getBounds()));
 
-ipcMain.handle('win:set-expanded', (_e, on) => {
-  const b = win.getBounds();
-  if (on && !expanded) {
-    const wa = workAreaFor(b);
-    expandSide = b.x + EXPANDED_W <= wa.x + wa.width ? 'right' : 'left';
-    expanded = true;
-    const x = expandSide === 'left' ? b.x - (EXPANDED_W - COLLAPSED_W) : b.x;
-    setBounds({ x, y: b.y, width: EXPANDED_W, height: b.height });
-  } else if (!on && expanded) {
-    expanded = false;
-    const x = expandSide === 'left' ? b.x + (EXPANDED_W - COLLAPSED_W) : b.x;
-    setBounds({ x, y: b.y, width: COLLAPSED_W, height: b.height });
+ipcMain.handle('win:set-expanded', (_event, expand) => {
+  const bounds = mainWindow.getBounds();
+  if (expand && !isExpanded) {
+    expandSide = sideWithRoomToExpand(bounds);
+    isExpanded = true;
+    const x = expandSide === 'left' ? bounds.x - EXPANSION_WIDTH : bounds.x;
+    setBounds({ x, y: bounds.y, width: EXPANDED_WIDTH, height: bounds.height });
+  } else if (!expand && isExpanded) {
+    isExpanded = false;
+    const x = expandSide === 'left' ? bounds.x + EXPANSION_WIDTH : bounds.x;
+    setBounds({ x, y: bounds.y, width: COLLAPSED_WIDTH, height: bounds.height });
   }
   return expandSide;
 });
 
-ipcMain.handle('win:set-mini', (_e, on) => {
-  mini = on;
-  const b = win.getBounds();
-  let y = b.y;
-  if (!on) {
-    const wa = workAreaFor(b);
-    y = Math.max(wa.y, Math.min(y, wa.y + wa.height - fullHeight));
+ipcMain.handle('win:set-mini', (_event, mini) => {
+  isMini = mini;
+  const bounds = mainWindow.getBounds();
+  let y = bounds.y;
+  if (!mini) {
+    const workArea = workAreaFor(bounds);
+    y = Math.max(workArea.y, Math.min(y, workArea.y + workArea.height - fullHeight));
   }
-  setBounds({ x: b.x, y, width: b.width, height: on ? MINI_H : fullHeight });
-  return mini;
+  setBounds({ x: bounds.x, y, width: bounds.width, height: mini ? MINI_HEIGHT : fullHeight });
+  return isMini;
 });
 
-const clamp = (v, lo, hi) => Math.max(lo, Math.min(v, hi));
+const clamp = (value, min, max) => Math.max(min, Math.min(value, max));
 
-ipcMain.on('win:set-min-height', (_e, h) => {
-  minHeight = h;
+ipcMain.on('win:set-min-height', (_event, height) => {
+  minHeight = height;
   fullHeight = Math.max(fullHeight, minHeight);
-  const b = win.getBounds();
-  if (!mini && b.height < minHeight) setBounds({ ...b, height: minHeight });
+  const bounds = mainWindow.getBounds();
+  if (!isMini && bounds.height < minHeight) setBounds({ ...bounds, height: minHeight });
 });
 
 function followResizeDrag() {
-  const { start, startCursorY, wa } = resizeDrag;
-  const dy = screen.getCursorScreenPoint().y - startCursorY;
-  const height = clamp(start.height + dy, minHeight, wa.y + wa.height - start.y);
-  if (win.getBounds().height !== height) setBounds({ ...start, height });
+  const { startBounds, startCursorY, workArea } = resizeDrag;
+  const cursorDeltaY = screen.getCursorScreenPoint().y - startCursorY;
+  const height = clamp(startBounds.height + cursorDeltaY, minHeight, workArea.y + workArea.height - startBounds.y);
+  if (mainWindow.getBounds().height !== height) setBounds({ ...startBounds, height });
 }
 
 ipcMain.on('win:resize-start', () => {
-  const start = win.getBounds();
-  resizeDrag = { start, startCursorY: screen.getCursorScreenPoint().y, wa: workAreaFor(start) };
-  resizeDrag.timer = setInterval(followResizeDrag, RESIZE_FOLLOW_INTERVAL_MS);
+  const startBounds = mainWindow.getBounds();
+  resizeDrag = { startBounds, startCursorY: screen.getCursorScreenPoint().y, workArea: workAreaFor(startBounds) };
+  resizeDrag.followTimer = setInterval(followResizeDrag, RESIZE_FOLLOW_INTERVAL_MS);
 });
 
 ipcMain.on('win:resize-end', () => {
-  clearInterval(resizeDrag.timer);
+  clearInterval(resizeDrag.followTimer);
   resizeDrag = null;
-  fullHeight = win.getBounds().height;
-  prefs.height = fullHeight;
-  savePrefs();
+  fullHeight = mainWindow.getBounds().height;
+  preferences.height = fullHeight;
+  savePreferences();
 });
 
-ipcMain.on('win:hide', () => win.hide());
-ipcMain.handle('win:toggle-pin', () => { setPinned(!prefs.pinned); return prefs.pinned; });
-ipcMain.handle('win:get-pin', () => !!prefs.pinned);
+ipcMain.on('win:hide', () => mainWindow.hide());
+ipcMain.handle('win:toggle-pin', () => { setPinned(!preferences.pinned); return preferences.pinned; });
+ipcMain.handle('win:get-pin', () => !!preferences.pinned);
 ipcMain.handle('app:get-autostart', () => getAutoStart());
-ipcMain.handle('app:set-autostart', (_e, on) => { setAutoStart(on); return getAutoStart(); });
-ipcMain.on('app:get-system-locale', (e) => { e.returnValue = app.getSystemLocale(); });
-ipcMain.on('app:quit', () => { app.isQuitting = true; app.quit(); });
+ipcMain.handle('app:set-autostart', (_event, enabled) => { setAutoStart(enabled); return getAutoStart(); });
+ipcMain.on('app:get-system-locale', (event) => { event.returnValue = app.getSystemLocale(); });
+ipcMain.on('app:quit', quitApp);
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on('second-instance', () => { if (win) { win.show(); win.focus(); } });
+  app.on('second-instance', () => { if (mainWindow) showAndFocus(); });
 
   app.whenReady().then(() => {
     app.setAppUserModelId('com.tasky.widget');
 
     log('start', app.getVersion(), app.isPackaged ? 'installed' : 'dev', process.execPath);
 
-    if (!prefs.autoStartInit) {
-      prefs.autoStartInit = true;
+    const isFirstLaunch = !preferences.autoStartInit;
+    const movedFromDevToInstalled = preferences.autoStart !== false && preferences.autoStartExe !== process.execPath && app.isPackaged;
+    if (isFirstLaunch) {
+      preferences.autoStartInit = true;
       setAutoStart(true);
-    } else if (prefs.autoStart !== false && prefs.autoStartExe !== process.execPath && app.isPackaged) {
+    } else if (movedFromDevToInstalled) {
       setAutoStart(true);
     }
 
@@ -387,13 +412,13 @@ if (!app.requestSingleInstanceLock()) {
 
     tray = new Tray(appIcon(TRAY_ICON_SIZE));
     tray.setToolTip('tasky');
-    tray.on('click', toggleShow);
+    tray.on('click', toggleVisibility);
     buildTrayMenu();
 
-    globalShortcut.register('Alt+Shift+T', toggleShow);
+    globalShortcut.register('Alt+Shift+T', toggleVisibility);
   });
 
-  app.on('before-quit', () => { app.isQuitting = true; if (lastData) saveData(lastData); });
+  app.on('before-quit', () => { app.isQuitting = true; if (lastSavedData) saveData(lastSavedData); });
   app.on('will-quit', () => globalShortcut.unregisterAll());
-  app.on('window-all-closed', (e) => e.preventDefault());
+  app.on('window-all-closed', (event) => event.preventDefault());
 }

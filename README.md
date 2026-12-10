@@ -127,13 +127,13 @@ tasky is a standard three-part Electron app.
                 │ ipcMain handlers (data:*, win:*, app:*)        │ 'pinned-changed'
  ┌──────────────┴──────────── preload.js ───────────────────────▼─────────────┐
  │  contextBridge exposes window.tasky = { load, save, saveSync, setExpanded, │
- │  setMini, togglePin, getAutoStart, setAutoStart, openData, quit, ... }     │
+ │  setMini, togglePin, getAutoStart, setAutoStart, openDataFolder, quit, ...}│
  └──────────────▲─────────────────────────────────────────────────────────────┘
                 │
  ┌──────────────┴──────── src/ (renderer: index.html, app.js, styles.css) ────┐
- │  State object S { version, activeCat, categories[], tasks[] }              │
+ │  state { version, activeCategoryId, categories[], tasks[] }                │
  │  Tabs, task list, detail panel, menus, pickers, toasts, footer scenes      │
- │  persist() → debounced window.tasky.save(S)                                │
+ │  scheduleSave() → debounced window.tasky.save(state)                       │
  └────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -147,20 +147,20 @@ tasky is a standard three-part Electron app.
 
 **Preload (`preload.js`)** exposes a minimal `window.tasky` API over IPC; the renderer has no Node access.
 
-**Renderer (`src/app.js`)** holds the whole app state in one object, renders it with template strings, and calls `persist()` after every change. Task rows animate into their new sorted positions. When opened in a normal browser (outside Electron) it falls back to `localStorage`, which is handy for previewing UI changes.
+**Renderer (`src/app.js`)** holds the whole app state in one object, renders it with template strings, and calls `scheduleSave()` after every change. Task rows animate into their new sorted positions. When opened in a normal browser (outside Electron) it falls back to `localStorage`, which is handy for previewing UI changes.
 
 **Data model** (`tasky.json`):
 
 ```json
 {
   "version": 1,
-  "activeCat": "<category id>",
+  "activeCategoryId": "<category id>",
   "categories": [{ "id": "…", "name": "Work", "icon": "💼" }],
   "tasks": [{
-    "id": "…", "catId": "…", "title": "Finish project proposal",
+    "id": "…", "categoryId": "…", "title": "Finish project proposal",
     "status": "todo | progress | done", "done": false, "doneAt": null,
     "date": "2026-09-24", "time": "11:00", "priority": "high | medium | low | none",
-    "desc": "", "notes": "",
+    "description": "", "notes": "",
     "subtasks": [{ "id": "…", "text": "Outline key points", "done": true }],
     "createdAt": 1727170000000
   }]

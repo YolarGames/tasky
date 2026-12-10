@@ -10,25 +10,25 @@
 <body>
   <div class="card" id="card">
     <div class="resize-edge" id="resizeEdge"><span class="resize-dots"><i></i><i></i><i></i><i></i><i></i><i></i></span></div>
-    <header class="header">
-      <div class="brand">
+    <header class="header" id="header">
+      <div class="brand" id="brand">
         <img class="logo" src="../build/icon.png" alt="" />
         <span>tasky</span>
       </div>
       <div class="grip" title="Drag to move">
         <i></i><i></i><i></i><i></i><i></i><i></i>
       </div>
-      <div class="win-btns">
-        <button class="icon-btn" id="btnMenu" title="Settings">
+      <div class="window-buttons">
+        <button class="icon-button" id="menuButton" title="Settings">
           <svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>
         </button>
-        <button class="icon-btn" id="btnPin" title="Keep on top">
+        <button class="icon-button" id="pinButton" title="Keep on top">
           <svg viewBox="0 0 24 24"><path d="M15 3l6 6-3 1-4 4 .5 4.5L13 20l-4-4-5 5-1-1 5-5-4-4 1.5-1.5L10 10l4-4 1-3Z"/></svg>
         </button>
-        <button class="icon-btn" id="btnMini" title="Collapse">
+        <button class="icon-button" id="miniButton" title="Collapse">
           <svg viewBox="0 0 24 24"><path d="M5 12h14" stroke-width="2" stroke-linecap="round"/></svg>
         </button>
-        <button class="icon-btn" id="btnClose" title="Hide (Alt+Shift+T to bring back)">
+        <button class="icon-button" id="hideButton" title="Hide (Alt+Shift+T to bring back)">
           <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke-width="2" stroke-linecap="round"/></svg>
         </button>
       </div>
@@ -37,81 +37,81 @@
     <nav class="tabs" id="tabs"></nav>
 
     <div class="panes" id="panes">
-      <section class="list-col">
-        <div class="today">
-          <div class="today-top">
-            <div class="today-icon" id="todayIcon">☀️</div>
+      <section class="list-panel">
+        <div class="daily-progress" id="dailyProgress">
+          <div class="daily-progress-header">
+            <div class="greeting-icon" id="greetingIcon">☀️</div>
             <div>
-              <div class="today-title" id="greeting">Today</div>
-              <div class="today-sub" id="todaySub">0 of 0 tasks completed</div>
+              <div class="greeting" id="greeting">Today</div>
+              <div class="progress-summary" id="progressSummary">0 of 0 tasks completed</div>
             </div>
           </div>
           <div class="progress-row">
             <div class="progress"><div class="progress-fill" id="progressFill"></div></div>
-            <span class="progress-pct" id="progressPct">0%</span>
+            <span class="progress-percent" id="progressPercent">0%</span>
           </div>
         </div>
 
-        <ul class="tasks" id="tasks"></ul>
+        <ul class="task-list" id="taskList"></ul>
 
-        <form class="add-task" id="addForm" autocomplete="off">
+        <form class="add-task" id="addTaskForm" autocomplete="off">
           <span class="plus">+</span>
-          <input id="addInput" placeholder="Add a new task" maxlength="200" />
+          <input id="addTaskInput" placeholder="Add a new task" maxlength="200" />
           <kbd class="hint">↵</kbd>
         </form>
 
-        <div class="plant-card" id="plantCard">
-          <div class="art" id="plantArt"></div>
-          <p class="plant-text" id="plantText">Small steps,<br/>big progress.</p>
-          <span class="heart">♡</span>
+        <div class="scene-card" id="sceneCard">
+          <div class="scene-art" id="sceneArt"></div>
+          <p class="scene-text" id="sceneText">Small steps,<br/>big progress.</p>
+          <span class="scene-mark" id="sceneMark">♡</span>
         </div>
       </section>
 
-      <section class="detail-col" id="detail">
-        <div class="detail-head">
-          <textarea id="dTitle" class="d-title" rows="1" placeholder="Untitled" maxlength="200"></textarea>
-          <button class="icon-btn" id="dMore" title="More">
+      <section class="detail-panel" id="detailPanel">
+        <div class="detail-header">
+          <textarea id="detailTitle" class="detail-title" rows="1" placeholder="Untitled" maxlength="200"></textarea>
+          <button class="icon-button" id="detailMoreButton" title="More">
             <svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>
           </button>
-          <button class="icon-btn" id="dClose" title="Close (Esc)">
+          <button class="icon-button" id="detailCloseButton" title="Close (Esc)">
             <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke-width="2" stroke-linecap="round"/></svg>
           </button>
         </div>
 
         <div class="detail-scroll">
-          <textarea id="dDesc" class="d-desc" rows="2" placeholder="Add a description…"></textarea>
+          <textarea id="detailDescription" class="detail-description" rows="2" placeholder="Add a description…"></textarea>
 
-          <div class="props">
-            <div class="prop">
-              <span class="prop-label"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17Z" fill="currentColor" stroke="none" opacity=".35"/></svg>Status</span>
-              <button class="prop-val" id="dStatus"></button>
+          <div class="properties">
+            <div class="property">
+              <span class="property-label"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17Z" fill="currentColor" stroke="none" opacity=".35"/></svg>Status</span>
+              <button class="property-value" id="detailStatus"></button>
             </div>
-            <div class="prop">
-              <span class="prop-label"><svg viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg>Priority</span>
-              <button class="prop-val" id="dPriority"></button>
+            <div class="property">
+              <span class="property-label"><svg viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg>Priority</span>
+              <button class="property-value" id="detailPriority"></button>
             </div>
-            <div class="prop">
-              <span class="prop-label"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Due date</span>
-              <button class="prop-val" id="dDateBtn"><span id="dDateLabel">Empty</span></button>
+            <div class="property">
+              <span class="property-label"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Due date</span>
+              <button class="property-value" id="detailDateButton"><span id="detailDateLabel">Empty</span></button>
             </div>
-            <div class="prop">
-              <span class="prop-label"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>Time</span>
-              <button class="prop-val" id="dTimeBtn"><span id="dTimeLabel">Empty</span></button>
+            <div class="property">
+              <span class="property-label"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>Time</span>
+              <button class="property-value" id="detailTimeButton"><span id="detailTimeLabel">Empty</span></button>
             </div>
           </div>
 
-          <div class="section-head">
-            <span>Subtasks</span><span class="muted" id="dSubCount">0 / 0</span>
+          <div class="section-header">
+            <span>Subtasks</span><span class="muted" id="detailSubtaskCount">0 / 0</span>
           </div>
-          <ul class="subtasks" id="dSubs"></ul>
-          <form id="dSubForm" class="sub-add" autocomplete="off">
-            <span class="plus">+</span><input id="dSubInput" placeholder="Add a subtask" maxlength="200" />
+          <ul class="subtasks" id="detailSubtasks"></ul>
+          <form id="detailSubtaskForm" class="subtask-add" autocomplete="off">
+            <span class="plus">+</span><input id="detailSubtaskInput" placeholder="Add a subtask" maxlength="200" />
           </form>
 
-          <div class="section-head"><span>Notes</span></div>
-          <textarea id="dNotes" class="d-notes" rows="3" placeholder="Write anything… ✨"></textarea>
+          <div class="section-header"><span>Notes</span></div>
+          <textarea id="detailNotes" class="detail-notes" rows="3" placeholder="Write anything… ✨"></textarea>
 
-          <div class="d-created muted" id="dCreated"></div>
+          <div class="detail-created muted" id="detailCreated"></div>
         </div>
       </section>
     </div>

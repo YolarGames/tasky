@@ -1,27 +1,33 @@
 const IN_APP = navigator.userAgent.includes('Electron');
+const BROWSER_PREVIEW_STORAGE_KEY = 'tasky';
 const api = window.tasky || (IN_APP ? null : {
-  load: async () => { try { const d = JSON.parse(localStorage.getItem('tasky')); return d ? { status: 'ok', data: d } : { status: 'empty' }; } catch { return { status: 'empty' }; } },
-  save: (d) => localStorage.setItem('tasky', JSON.stringify(d)),
-  expandSide: async () => 'right',
+  load: async () => {
+    try {
+      const data = JSON.parse(localStorage.getItem(BROWSER_PREVIEW_STORAGE_KEY));
+      return data ? { status: 'ok', data } : { status: 'empty' };
+    } catch { return { status: 'empty' }; }
+  },
+  save: (data) => localStorage.setItem(BROWSER_PREVIEW_STORAGE_KEY, JSON.stringify(data)),
+  getExpandSide: async () => 'right',
   setExpanded: async () => 'right',
-  setMini: async (on) => on,
+  setMini: async (mini) => mini,
   setMinHeight: () => {},
-  resizeStart: () => {},
-  resizeEnd: () => {},
+  startResize: () => {},
+  endResize: () => {},
   hide: () => {},
   togglePin: async () => false,
-  getPin: async () => false,
+  isPinned: async () => false,
   onPinChanged: () => {},
   getAutoStart: async () => false,
-  setAutoStart: async (v) => v,
+  setAutoStart: async (enabled) => enabled,
   quit: () => {},
-  openData: () => {},
+  openDataFolder: () => {},
   systemLocale: navigator.language,
   changeDataFolder: async () => ({ status: 'canceled' }),
   onChangeFolderRequested: () => {},
 });
 
-const $ = (s) => document.querySelector(s);
+const select = (selector) => document.querySelector(selector);
 const RANDOM_ID_RADIX = 36;
 const RANDOM_ID_LENGTH = 8;
 const ISO_DATE_LENGTH = 10;
@@ -72,6 +78,7 @@ const FLOAT_HEART_STAGGER_MS = 120;
 const FLOAT_HEART_MIN_SIZE_PX = 12;
 const FLOAT_HEART_SIZE_JITTER_PX = 8;
 const FLOAT_HEART_LIFETIME_MS = 1800;
+const FLOAT_HEART_EXTRA_MARKS = ['✿', '♡'];
 
 const GREETINGS = [
   { untilHour: 12, text: 'Good morning', icon: '☀️' },
@@ -79,146 +86,166 @@ const GREETINGS = [
   { untilHour: 21, text: 'Good evening', icon: '🌙' },
   { untilHour: HOURS_PER_DAY, text: 'Good night', icon: '🌙' },
 ];
+const SUN_ICON = '☀️';
 
 const padTimePart = (value) => String(value).padStart(TIME_PART_DIGITS, '0');
 const parseHHMM = (hhmm) => { const [hour, minute] = hhmm.split(':').map(Number); return { hour, minute }; };
-const uid = () => Math.random().toString(RANDOM_ID_RADIX).slice(2, 2 + RANDOM_ID_LENGTH);
-const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const todayISO = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, ISO_DATE_LENGTH); };
+const createId = () => Math.random().toString(RANDOM_ID_RADIX).slice(2, 2 + RANDOM_ID_LENGTH);
+const HTML_ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (character) => HTML_ESCAPES[character]);
+const todayIsoDate = () => {
+  const now = new Date();
+  now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+  return now.toISOString().slice(0, ISO_DATE_LENGTH);
+};
+const restartAnimation = (element, className) => { element.classList.remove(className); void element.offsetWidth; element.classList.add(className); };
 
-const EMOJIS = ['💼', '🏠', '📚', '🏡', '💪', '🎨', '🛒', '✈️', '💡', '🎯', '🌱', '💰', '🧘', '🎮', '🍳', '❤️', '🐾', '📝'];
-const PRIORITY = {
+const CATEGORY_ICONS = ['💼', '🏠', '📚', '🏡', '💪', '🎨', '🛒', '✈️', '💡', '🎯', '🌱', '💰', '🧘', '🎮', '🍳', '❤️', '🐾', '📝'];
+const PRIORITIES = {
   high: { label: 'High', color: 'var(--priority-high)' },
   medium: { label: 'Medium', color: 'var(--priority-medium)' },
   low: { label: 'Low', color: 'var(--priority-low)' },
   none: { label: 'None', color: 'var(--priority-none)' },
 };
+const PRIORITY_ORDER = ['high', 'medium', 'low', 'none'];
+const QUICK_ADD_PRIORITIES = { high: 'high', med: 'medium', medium: 'medium', low: 'low' };
 
-let S = null;
-let openId = null;
+let state = null;
+let openTaskId = null;
 let saveTimer = null;
 
-function seed() {
-  const c = [
-    { id: uid(), name: 'Work', icon: '💼' },
-    { id: uid(), name: 'Personal', icon: '🏠' },
-    { id: uid(), name: 'Study', icon: '📚' },
-    { id: uid(), name: 'Home', icon: '🏡' },
+function createSampleData() {
+  const categories = [
+    { id: createId(), name: 'Work', icon: '💼' },
+    { id: createId(), name: 'Personal', icon: '🏠' },
+    { id: createId(), name: 'Study', icon: '📚' },
+    { id: createId(), name: 'Home', icon: '🏡' },
   ];
-  const t = (catId, title, time, done = false, extra = {}) => ({
-    id: uid(), catId, title, time, done, date: todayISO(), desc: '', priority: 'none',
-    subtasks: [], notes: '', createdAt: Date.now(), ...extra,
+  const [work, personal, study, home] = categories;
+  const sampleTask = (category, title, time, done = false, overrides = {}) => ({
+    id: createId(), categoryId: category.id, title, time, done, date: todayIsoDate(), description: '', priority: 'none',
+    subtasks: [], notes: '', createdAt: Date.now(), ...overrides,
   });
   return {
     version: 1,
-    activeCat: c[0].id,
-    categories: c,
+    activeCategoryId: work.id,
+    categories,
     tasks: [
-      t(c[0].id, 'Reply to client emails', '09:00', true),
-      t(c[0].id, 'Finish project proposal', '11:00', false, {
-        desc: 'Finalize the proposal. Include timeline, scope and pricing details.',
+      sampleTask(work, 'Reply to client emails', '09:00', true),
+      sampleTask(work, 'Finish project proposal', '11:00', false, {
+        description: 'Finalize the proposal. Include timeline, scope and pricing details.',
         priority: 'high',
         subtasks: [
-          { id: uid(), text: 'Outline key points', done: true },
-          { id: uid(), text: 'Add timeline and milestones', done: true },
-          { id: uid(), text: 'Include pricing details', done: false },
-          { id: uid(), text: 'Proofread and polish', done: false },
+          { id: createId(), text: 'Outline key points', done: true },
+          { id: createId(), text: 'Add timeline and milestones', done: true },
+          { id: createId(), text: 'Include pricing details', done: false },
+          { id: createId(), text: 'Proofread and polish', done: false },
         ],
         notes: 'Keep it concise and focus on business value. ✨',
       }),
-      t(c[0].id, 'Team sync meeting', '13:00', true),
-      t(c[0].id, 'Update roadmap', '15:00'),
-      t(c[1].id, 'Call mom', '18:00', false, { priority: 'medium' }),
-      t(c[2].id, 'Read one chapter', '', false),
-      t(c[3].id, 'Water the plants 🌿', '08:00', false),
+      sampleTask(work, 'Team sync meeting', '13:00', true),
+      sampleTask(work, 'Update roadmap', '15:00'),
+      sampleTask(personal, 'Call mom', '18:00', false, { priority: 'medium' }),
+      sampleTask(study, 'Read one chapter', '', false),
+      sampleTask(home, 'Water the plants 🌿', '08:00', false),
     ],
   };
 }
 
-let canSave = false;
-function persist() {
-  if (!canSave || !S) return;
+let savingEnabled = false;
+function scheduleSave() {
+  if (!savingEnabled || !state) return;
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => api.save(S), SAVE_DELAY_MS);
+  saveTimer = setTimeout(() => api.save(state), SAVE_DELAY_MS);
 }
-function flushSave() { clearTimeout(saveTimer); if (S && canSave) (api.saveSync || api.save)(S); }
-window.addEventListener('beforeunload', flushSave);
+function saveNow() {
+  clearTimeout(saveTimer);
+  if (state && savingEnabled) (api.saveSync || api.save)(state);
+}
+window.addEventListener('beforeunload', saveNow);
 
-const cat = (id) => S.categories.find((c) => c.id === id);
-const task = (id) => S.tasks.find((t) => t.id === id);
-const catTasks = () => S.tasks.filter((t) => t.catId === S.activeCat);
+const getCategory = (id) => state.categories.find((category) => category.id === id);
+const getTask = (id) => state.tasks.find((task) => task.id === id);
+const getCurrentCategoryTasks = () => state.tasks.filter((task) => task.categoryId === state.activeCategoryId);
+const getTaskRow = (id) => document.querySelector(`.task[data-id="${id}"]`);
 
-const toHHMM = (h, m) => `${padTimePart(h)}:${padTimePart(m)}`;
-function fmtTime(hhmm) {
+const formatHHMM = (hour, minute) => `${padTimePart(hour)}:${padTimePart(minute)}`;
+function formatTimeForDisplay(hhmm) {
   if (!hhmm) return '';
-  const { hour: h, minute: m } = parseHHMM(hhmm);
-  if (S.use24HourTime) return toHHMM(h, m);
-  return `${h % HOURS_PER_HALF_DAY || HOURS_PER_HALF_DAY}:${padTimePart(m)} ${h < HOURS_PER_HALF_DAY ? 'AM' : 'PM'}`;
+  const { hour, minute } = parseHHMM(hhmm);
+  if (state.use24HourTime) return formatHHMM(hour, minute);
+  return `${hour % HOURS_PER_HALF_DAY || HOURS_PER_HALF_DAY}:${padTimePart(minute)} ${hour < HOURS_PER_HALF_DAY ? 'AM' : 'PM'}`;
 }
 function systemUses24HourTime() {
   const { hourCycle } = new Intl.DateTimeFormat(api.systemLocale, { hour: 'numeric' }).resolvedOptions();
   return hourCycle === 'h23' || hourCycle === 'h24';
 }
-function fmtDate(iso) {
-  if (!iso) return '';
-  const d = new Date(iso + 'T00:00:00');
+const parseIsoDate = (isoDate) => new Date(isoDate + 'T00:00:00');
+function formatDateForDisplay(isoDate) {
+  if (!isoDate) return '';
+  const date = parseIsoDate(isoDate);
   const today = new Date(); today.setHours(0, 0, 0, 0);
-  const diff = Math.round((d - today) / MS_PER_DAY);
-  const md = d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-  if (diff === 0) return `Today, ${md}`;
-  if (diff === 1) return `Tomorrow, ${md}`;
-  if (diff === -1) return `Yesterday, ${md}`;
-  return d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+  const daysFromToday = Math.round((date - today) / MS_PER_DAY);
+  const monthDay = date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  if (daysFromToday === 0) return `Today, ${monthDay}`;
+  if (daysFromToday === 1) return `Tomorrow, ${monthDay}`;
+  if (daysFromToday === -1) return `Yesterday, ${monthDay}`;
+  return date.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
 }
 
-function parseQuickAdd(text) {
+function parseQuickAddText(text) {
   let title = text.trim(), time = '', priority = 'none';
-  const pr = title.match(/\s!(high|med|medium|low)\b/i);
-  if (pr) { priority = { high: 'high', med: 'medium', medium: 'medium', low: 'low' }[pr[1].toLowerCase()]; title = title.replace(pr[0], ''); }
-  const m = title.match(/\s+(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)\s*$/i) || title.match(/\s+(?:at\s+)?([01]?\d|2[0-3]):([0-5]\d)\s*$/);
-  if (m) {
-    let h = +m[1]; const min = m[2] ? +m[2] : 0; const ap = m[3]?.toLowerCase();
-    if (ap === 'pm' && h < HOURS_PER_HALF_DAY) h += HOURS_PER_HALF_DAY;
-    if (ap === 'am' && h === HOURS_PER_HALF_DAY) h = 0;
-    if (h < HOURS_PER_DAY && min < MINUTES_PER_HOUR) { time = toHHMM(h, min); title = title.slice(0, m.index); }
+  const priorityMatch = title.match(/\s!(high|med|medium|low)\b/i);
+  if (priorityMatch) {
+    priority = QUICK_ADD_PRIORITIES[priorityMatch[1].toLowerCase()];
+    title = title.replace(priorityMatch[0], '');
+  }
+  const timeMatch = title.match(/\s+(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)\s*$/i) || title.match(/\s+(?:at\s+)?([01]?\d|2[0-3]):([0-5]\d)\s*$/);
+  if (timeMatch) {
+    const [, hourText, minuteText, meridiemText] = timeMatch;
+    let hour = +hourText;
+    const minute = minuteText ? +minuteText : 0;
+    const meridiem = meridiemText?.toLowerCase();
+    if (meridiem === 'pm' && hour < HOURS_PER_HALF_DAY) hour += HOURS_PER_HALF_DAY;
+    if (meridiem === 'am' && hour === HOURS_PER_HALF_DAY) hour = 0;
+    if (hour < HOURS_PER_DAY && minute < MINUTES_PER_HOUR) { time = formatHHMM(hour, minute); title = title.slice(0, timeMatch.index); }
   }
   return { title: title.trim() || text.trim(), time, priority };
 }
 
 function renderGreeting() {
-  const h = new Date().getHours();
-  const { text: g, icon } = GREETINGS.find((greeting) => h < greeting.untilHour);
-  $('#greeting').textContent = g;
-  const ic = $('#todayIcon');
-  ic.textContent = icon;
-  ic.classList.toggle('moon', icon !== '☀️');
+  const hour = new Date().getHours();
+  const { text, icon } = GREETINGS.find((greeting) => hour < greeting.untilHour);
+  select('#greeting').textContent = text;
+  const greetingIcon = select('#greetingIcon');
+  greetingIcon.textContent = icon;
+  greetingIcon.classList.toggle('moon', icon !== SUN_ICON);
 }
 
 function renderStats(celebrate = false) {
-  const list = catTasks();
-  const done = list.filter((t) => t.done).length;
-  const pct = list.length ? Math.round((done / list.length) * PERCENT) : 0;
-  $('#todaySub').textContent = list.length ? `${done} of ${list.length} tasks completed` : 'No tasks yet';
-  $('#progressFill').style.width = pct + '%';
-  $('#progressPct').textContent = pct + '%';
+  const categoryTasks = getCurrentCategoryTasks();
+  const completedCount = categoryTasks.filter((task) => task.done).length;
+  const percent = categoryTasks.length ? Math.round((completedCount / categoryTasks.length) * PERCENT) : 0;
+  select('#progressSummary').textContent = categoryTasks.length ? `${completedCount} of ${categoryTasks.length} tasks completed` : 'No tasks yet';
+  select('#progressFill').style.width = percent + '%';
+  select('#progressPercent').textContent = percent + '%';
 
-  const allDone = list.length > 0 && done === list.length;
-  const pt = $('#plantText');
-  pt.innerHTML = allDone ? 'All done!<br/>You bloomed today 🌸' : SCENES[sceneIndex()].text;
+  const allDone = categoryTasks.length > 0 && completedCount === categoryTasks.length;
+  select('#sceneText').innerHTML = allDone ? 'All done!<br/>You bloomed today 🌸' : SCENES[getSceneIndex()].text;
   if (celebrate && allDone) {
-    const pc = $('#plantCard');
-    pc.classList.remove('grow'); void pc.offsetWidth; pc.classList.add('grow');
-    floatHearts();
+    restartAnimation(select('#sceneCard'), 'grow');
+    releaseFloatingHearts();
   }
-  document.querySelectorAll('.tab[data-id]').forEach((el) => {
-    const n = S.tasks.filter((t) => t.catId === el.dataset.id && !t.done).length;
-    const c = el.querySelector('.count'); if (c) c.textContent = n || '';
+  document.querySelectorAll('.tab[data-id]').forEach((tab) => {
+    const openCount = state.tasks.filter((task) => task.categoryId === tab.dataset.id && !task.done).length;
+    const countElement = tab.querySelector('.count');
+    if (countElement) countElement.textContent = openCount || '';
   });
-  const open = S.tasks.filter((t) => !t.done).length;
-  $('#miniCount').textContent = open ? `· ${open} left` : '· all done 🌸';
+  const openCount = state.tasks.filter((task) => !task.done).length;
+  select('#miniCount').textContent = openCount ? `· ${openCount} left` : '· all done 🌸';
 }
 
-const EMPTY_LIST_HTML = `<li class="empty"><span class="big">🌱</span>Nothing here yet.<br/>Add your first task below.</li>`;
+const EMPTY_LIST_HTML = `<li class="empty"><span class="empty-icon">🌱</span>Nothing here yet.<br/>Add your first task below.</li>`;
 
 const SCENES = [
   { name: 'sprout', mark: '♡',
@@ -228,7 +255,7 @@ const SCENES = [
       <path d="M30 36c-2-9-9-13-18-12 1 9 8 13 18 12Z" fill="#8CC79A"/><path d="M30 31c1-9 8-14 17-14 0 9-7 14-17 14Z" fill="#6FAE7E"/></g>` },
   { name: 'sunny', mark: '✦',
     text: 'Slow progress<br/>is still progress.',
-    svg: `<g class="spin" style="transform-origin:24px 24px">${[0, 45, 90, 135, 180, 225, 270, 315].map((a) => `<rect x="23" y="7" width="2.4" height="6" rx="1.2" fill="#F6C86B" transform="rotate(${a} 24 24)"/>`).join('')}</g>
+    svg: `<g class="spin" style="transform-origin:24px 24px">${[0, 45, 90, 135, 180, 225, 270, 315].map((angle) => `<rect x="23" y="7" width="2.4" height="6" rx="1.2" fill="#F6C86B" transform="rotate(${angle} 24 24)"/>`).join('')}</g>
       <circle cx="24" cy="24" r="9" fill="#F6C86B"/>
       <g class="drift"><path d="M20 46a8 8 0 0 1 3-15.5A10 10 0 0 1 42 30a7.5 7.5 0 0 1 2 16Z" fill="#fff"/><path d="M20 46a8 8 0 0 1 3-15.5A10 10 0 0 1 42 30a7.5 7.5 0 0 1 2 16Z" fill="none" stroke="#DCE6F2" stroke-width="1.5"/></g>` },
   { name: 'coffee', mark: '☕︎',
@@ -261,1097 +288,1171 @@ const SCENES = [
       <path d="M20 16c0 10 4 15 10 15s10-5 10-15l-5 4-5-7-5 7Z" fill="#F29BB5"/><path d="M30 13l-5 7 5 11 5-11Z" fill="#E77F9F"/></g>` },
 ];
 
-let sceneOffset = 0;
-function sceneIndex() {
+let scenePeekOffset = 0;
+function getSceneIndex() {
   const now = new Date();
-  const day = Math.floor((now - now.getTimezoneOffset() * MS_PER_MINUTE) / MS_PER_DAY);
-  return (day + sceneOffset) % SCENES.length;
+  const localDayNumber = Math.floor((now - now.getTimezoneOffset() * MS_PER_MINUTE) / MS_PER_DAY);
+  return (localDayNumber + scenePeekOffset) % SCENES.length;
 }
-let lastScene = -1;
-function renderFooter(force = false) {
-  const i = sceneIndex();
-  if (i === lastScene && !force) return;
-  lastScene = i;
-  const sc = SCENES[i];
-  const pc = $('#plantCard');
-  pc.dataset.scene = sc.name;
-  pc.style.background = `linear-gradient(135deg, var(--scene-${sc.name}-from), var(--scene-${sc.name}-to))`;
-  pc.style.setProperty('--ink', `var(--scene-${sc.name}-ink)`);
-  pc.style.setProperty('--accent', `var(--scene-${sc.name}-accent)`);
-  $('#plantArt').innerHTML = `<svg viewBox="0 0 60 60" aria-hidden="true">${sc.svg}</svg>`;
-  pc.querySelector('.heart').textContent = sc.mark;
-  pc.classList.remove('swap'); void pc.offsetWidth; pc.classList.add('swap');
-  if (S) renderStats();
+let renderedSceneIndex = -1;
+function renderScene(force = false) {
+  const sceneIndex = getSceneIndex();
+  if (sceneIndex === renderedSceneIndex && !force) return;
+  renderedSceneIndex = sceneIndex;
+  const scene = SCENES[sceneIndex];
+  const sceneCard = select('#sceneCard');
+  sceneCard.dataset.scene = scene.name;
+  sceneCard.style.background = `linear-gradient(135deg, var(--scene-${scene.name}-from), var(--scene-${scene.name}-to))`;
+  sceneCard.style.setProperty('--ink', `var(--scene-${scene.name}-ink)`);
+  sceneCard.style.setProperty('--accent', `var(--scene-${scene.name}-accent)`);
+  select('#sceneArt').innerHTML = `<svg viewBox="0 0 60 60" aria-hidden="true">${scene.svg}</svg>`;
+  select('#sceneMark').textContent = scene.mark;
+  restartAnimation(sceneCard, 'swap');
+  if (state) renderStats();
 }
-$('#plantCard').addEventListener('click', () => { sceneOffset++; renderFooter(true); });
+select('#sceneCard').addEventListener('click', () => { scenePeekOffset++; renderScene(true); });
 
-function floatHearts() {
-  const pc = $('#plantCard');
-  for (let i = 0; i < FLOAT_HEARTS; i++) {
-    const h = document.createElement('span');
-    h.className = 'float-heart';
-    h.textContent = [SCENES[sceneIndex()].mark, '✿', '♡'][i % 3];
-    h.style.left = FLOAT_HEART_LEFT_PX + Math.random() * FLOAT_HEART_SPREAD_PX + 'px';
-    h.style.bottom = FLOAT_HEART_BOTTOM_PX + 'px';
-    h.style.animationDelay = i * FLOAT_HEART_STAGGER_MS + 'ms';
-    h.style.fontSize = FLOAT_HEART_MIN_SIZE_PX + Math.random() * FLOAT_HEART_SIZE_JITTER_PX + 'px';
-    pc.appendChild(h);
-    setTimeout(() => h.remove(), FLOAT_HEART_LIFETIME_MS);
+function releaseFloatingHearts() {
+  const sceneCard = select('#sceneCard');
+  const marks = [SCENES[getSceneIndex()].mark, ...FLOAT_HEART_EXTRA_MARKS];
+  for (let heartIndex = 0; heartIndex < FLOAT_HEARTS; heartIndex++) {
+    const heart = document.createElement('span');
+    heart.className = 'float-heart';
+    heart.textContent = marks[heartIndex % marks.length];
+    heart.style.left = FLOAT_HEART_LEFT_PX + Math.random() * FLOAT_HEART_SPREAD_PX + 'px';
+    heart.style.bottom = FLOAT_HEART_BOTTOM_PX + 'px';
+    heart.style.animationDelay = heartIndex * FLOAT_HEART_STAGGER_MS + 'ms';
+    heart.style.fontSize = FLOAT_HEART_MIN_SIZE_PX + Math.random() * FLOAT_HEART_SIZE_JITTER_PX + 'px';
+    sceneCard.appendChild(heart);
+    setTimeout(() => heart.remove(), FLOAT_HEART_LIFETIME_MS);
   }
 }
 
 function renderTabs() {
-  const nav = $('#tabs');
-  nav.innerHTML = S.categories.map((c) => `
-    <button class="tab ${c.id === S.activeCat ? 'active' : ''}" data-id="${c.id}" draggable="true" title="Drag to reorder · right-click for options">
-      <span class="emoji">${c.icon}</span><span class="name">${esc(c.name)}</span><span class="count"></span>
-    </button>`).join('') + `<button class="tab add" id="addCat" title="New category">+</button>`;
+  const tabs = select('#tabs');
+  tabs.innerHTML = state.categories.map((category) => `
+    <button class="tab ${category.id === state.activeCategoryId ? 'active' : ''}" data-id="${category.id}" draggable="true" title="Drag to reorder · right-click for options">
+      <span class="emoji">${category.icon}</span><span class="name">${escapeHtml(category.name)}</span><span class="count"></span>
+    </button>`).join('') + `<button class="tab add" id="addCategoryTab" title="New category">+</button>`;
 
-  nav.querySelectorAll('.tab[data-id]').forEach((el) => {
-    el.onclick = () => selectCat(el.dataset.id);
-    el.ondblclick = () => renameCat(el.dataset.id);
-    el.oncontextmenu = (e) => { e.preventDefault(); catMenu(el.dataset.id, el); };
+  tabs.querySelectorAll('.tab[data-id]').forEach((tab) => {
+    tab.onclick = () => selectCategory(tab.dataset.id);
+    tab.ondblclick = () => startRenamingCategory(tab.dataset.id);
+    tab.oncontextmenu = (event) => { event.preventDefault(); showCategoryMenu(tab.dataset.id, tab); };
   });
-  $('#addCat').onclick = addCat;
-  nav.querySelector('.tab.active')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+  select('#addCategoryTab').onclick = addCategory;
+  tabs.querySelector('.tab.active')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
 }
 
-function moveCat(id, toIndex) {
-  const from = S.categories.findIndex((c) => c.id === id);
-  if (from < 0) return;
-  toIndex = Math.max(0, Math.min(S.categories.length - 1, toIndex));
-  if (from === toIndex) return;
-  const before = new Map([...document.querySelectorAll('.tab[data-id]')].map((el) => [el.dataset.id, el.getBoundingClientRect().left]));
-  const [c] = S.categories.splice(from, 1);
-  S.categories.splice(toIndex, 0, c);
-  persist();
+const categoryIndex = (id) => state.categories.findIndex((category) => category.id === id);
+
+function moveCategory(id, targetIndex) {
+  const currentIndex = categoryIndex(id);
+  if (currentIndex < 0) return;
+  targetIndex = Math.max(0, Math.min(state.categories.length - 1, targetIndex));
+  if (currentIndex === targetIndex) return;
+  const leftBeforeMove = new Map([...document.querySelectorAll('.tab[data-id]')].map((tab) => [tab.dataset.id, tab.getBoundingClientRect().left]));
+  const [category] = state.categories.splice(currentIndex, 1);
+  state.categories.splice(targetIndex, 0, category);
+  scheduleSave();
   renderTabs();
   renderStats();
-  document.querySelectorAll('.tab[data-id]').forEach((el) => {
-    const dx = (before.get(el.dataset.id) ?? 0) - el.getBoundingClientRect().left;
-    if (Math.abs(dx) > MIN_GLIDE_DISTANCE_PX) el.animate([{ transform: `translateX(${dx}px)` }, { transform: 'none' }], { duration: TAB_GLIDE_MS, easing: GLIDE_EASING });
+  document.querySelectorAll('.tab[data-id]').forEach((tab) => {
+    const offsetX = (leftBeforeMove.get(tab.dataset.id) ?? 0) - tab.getBoundingClientRect().left;
+    if (Math.abs(offsetX) > MIN_GLIDE_DISTANCE_PX) tab.animate([{ transform: `translateX(${offsetX}px)` }, { transform: 'none' }], { duration: TAB_GLIDE_MS, easing: GLIDE_EASING });
   });
 }
 
-let dragCat = null;
-const tabsNav = $('#tabs');
-const clearDropMarks = () => tabsNav.querySelectorAll('.tab').forEach((el) => el.classList.remove('drop-before', 'drop-after', 'dragging'));
-tabsNav.addEventListener('dragstart', (e) => {
-  const el = e.target.closest('.tab[data-id]'); if (!el) return;
-  dragCat = el.dataset.id;
-  e.dataTransfer.effectAllowed = 'move';
-  e.dataTransfer.setData('text/plain', dragCat);
-  requestAnimationFrame(() => el.classList.add('dragging'));
+let draggedCategoryId = null;
+const tabsElement = select('#tabs');
+const clearTabDropMarks = () => tabsElement.querySelectorAll('.tab').forEach((tab) => tab.classList.remove('drop-before', 'drop-after', 'dragging'));
+const clearTabDropIntoMarks = () => tabsElement.querySelectorAll('.tab.drop-into').forEach((tab) => tab.classList.remove('drop-into'));
+const isInRightHalf = (event, element) => { const rect = element.getBoundingClientRect(); return event.clientX >= rect.left + rect.width / 2; };
+tabsElement.addEventListener('dragstart', (event) => {
+  const tab = event.target.closest('.tab[data-id]'); if (!tab) return;
+  draggedCategoryId = tab.dataset.id;
+  event.dataTransfer.effectAllowed = 'move';
+  event.dataTransfer.setData('text/plain', draggedCategoryId);
+  requestAnimationFrame(() => tab.classList.add('dragging'));
 });
-function scrollTabsNearEdges(e) {
-  const nr = tabsNav.getBoundingClientRect();
-  if (e.clientX < nr.left + TAB_EDGE_SCROLL_ZONE_PX) tabsNav.scrollLeft -= TAB_EDGE_SCROLL_STEP_PX;
-  if (e.clientX > nr.right - TAB_EDGE_SCROLL_ZONE_PX) tabsNav.scrollLeft += TAB_EDGE_SCROLL_STEP_PX;
+function scrollTabsNearEdges(event) {
+  const tabsRect = tabsElement.getBoundingClientRect();
+  if (event.clientX < tabsRect.left + TAB_EDGE_SCROLL_ZONE_PX) tabsElement.scrollLeft -= TAB_EDGE_SCROLL_STEP_PX;
+  if (event.clientX > tabsRect.right - TAB_EDGE_SCROLL_ZONE_PX) tabsElement.scrollLeft += TAB_EDGE_SCROLL_STEP_PX;
 }
-const taskDropTab = (e) => {
-  const el = e.target.closest('.tab[data-id]');
-  return el && el.dataset.id !== dragTask.catId ? el : null;
+const findTaskDropTab = (event) => {
+  const tab = event.target.closest('.tab[data-id]');
+  return tab && tab.dataset.id !== draggedTask.categoryId ? tab : null;
 };
-tabsNav.addEventListener('dragover', (e) => {
-  if (dragTask) {
-    scrollTabsNearEdges(e);
-    tabsNav.querySelectorAll('.tab.drop-into').forEach((t) => t.classList.remove('drop-into'));
-    const el = taskDropTab(e); if (!el) return;
-    e.preventDefault();
-    el.classList.add('drop-into');
+tabsElement.addEventListener('dragover', (event) => {
+  if (draggedTask) {
+    scrollTabsNearEdges(event);
+    clearTabDropIntoMarks();
+    const tab = findTaskDropTab(event); if (!tab) return;
+    event.preventDefault();
+    tab.classList.add('drop-into');
     return;
   }
-  if (!dragCat) return;
-  e.preventDefault();
-  const el = e.target.closest('.tab[data-id]');
-  tabsNav.querySelectorAll('.tab').forEach((t) => t.classList.remove('drop-before', 'drop-after'));
-  if (!el || el.dataset.id === dragCat) return;
-  const r = el.getBoundingClientRect();
-  el.classList.add(e.clientX < r.left + r.width / 2 ? 'drop-before' : 'drop-after');
-  scrollTabsNearEdges(e);
+  if (!draggedCategoryId) return;
+  event.preventDefault();
+  const tab = event.target.closest('.tab[data-id]');
+  tabsElement.querySelectorAll('.tab').forEach((otherTab) => otherTab.classList.remove('drop-before', 'drop-after'));
+  if (!tab || tab.dataset.id === draggedCategoryId) return;
+  tab.classList.add(isInRightHalf(event, tab) ? 'drop-after' : 'drop-before');
+  scrollTabsNearEdges(event);
 });
-tabsNav.addEventListener('dragleave', (e) => {
-  if (dragTask && !tabsNav.contains(e.relatedTarget)) tabsNav.querySelectorAll('.tab.drop-into').forEach((t) => t.classList.remove('drop-into'));
+tabsElement.addEventListener('dragleave', (event) => {
+  if (draggedTask && !tabsElement.contains(event.relatedTarget)) clearTabDropIntoMarks();
 });
-tabsNav.addEventListener('drop', (e) => {
-  if (dragTask) {
-    e.preventDefault();
-    const id = dragTask.id;
-    const catId = taskDropTab(e).dataset.id;
+tabsElement.addEventListener('drop', (event) => {
+  if (draggedTask) {
+    event.preventDefault();
+    const taskId = draggedTask.id;
+    const categoryId = findTaskDropTab(event).dataset.id;
     endTaskDrag();
-    moveTask(id, catId);
+    moveTaskToCategory(taskId, categoryId);
     return;
   }
-  if (!dragCat) return;
-  e.preventDefault();
-  const el = e.target.closest('.tab[data-id]');
-  const id = dragCat;
-  clearDropMarks();
-  dragCat = null;
-  if (!el || el.dataset.id === id) return;
-  const r = el.getBoundingClientRect();
-  const after = e.clientX >= r.left + r.width / 2;
-  const without = S.categories.filter((c) => c.id !== id);
-  let to = without.findIndex((c) => c.id === el.dataset.id) + (after ? 1 : 0);
-  moveCat(id, to);
+  if (!draggedCategoryId) return;
+  event.preventDefault();
+  const targetTab = event.target.closest('.tab[data-id]');
+  const movedId = draggedCategoryId;
+  clearTabDropMarks();
+  draggedCategoryId = null;
+  if (!targetTab || targetTab.dataset.id === movedId) return;
+  const otherCategories = state.categories.filter((category) => category.id !== movedId);
+  const targetIndex = otherCategories.findIndex((category) => category.id === targetTab.dataset.id) + (isInRightHalf(event, targetTab) ? 1 : 0);
+  moveCategory(movedId, targetIndex);
 });
-tabsNav.addEventListener('dragend', () => { dragCat = null; clearDropMarks(); });
+tabsElement.addEventListener('dragend', () => { draggedCategoryId = null; clearTabDropMarks(); });
 
-function selectCat(id) {
-  if (S.activeCat === id) return;
-  S.activeCat = id;
-  persist();
+function selectCategory(id) {
+  if (state.activeCategoryId === id) return;
+  state.activeCategoryId = id;
+  scheduleSave();
   closeDetail();
   renderTabs();
-  renderList();
+  renderTaskList();
   renderStats();
 }
 
-function addCat() {
-  const c = { id: uid(), name: 'New list', icon: EMOJIS[(S.categories.length + NEW_LIST_ICON_OFFSET) % EMOJIS.length] };
-  S.categories.push(c);
-  S.activeCat = c.id;
-  persist();
-  renderTabs(); renderList(); renderStats();
-  renameCat(c.id);
+function addCategory() {
+  const category = { id: createId(), name: 'New list', icon: CATEGORY_ICONS[(state.categories.length + NEW_LIST_ICON_OFFSET) % CATEGORY_ICONS.length] };
+  state.categories.push(category);
+  state.activeCategoryId = category.id;
+  scheduleSave();
+  renderTabs(); renderTaskList(); renderStats();
+  startRenamingCategory(category.id);
 }
 
-function renameCat(id) {
-  const el = document.querySelector(`.tab[data-id="${id}"] .name`);
-  if (!el) return;
-  const c = cat(id);
+function startRenamingCategory(id) {
+  const nameElement = document.querySelector(`.tab[data-id="${id}"] .name`);
+  if (!nameElement) return;
+  const category = getCategory(id);
   const input = document.createElement('input');
-  input.value = c.name;
-  el.replaceWith(input);
+  input.value = category.name;
+  nameElement.replaceWith(input);
   input.focus(); input.select();
-  const finish = (ok) => {
-    if (ok && input.value.trim()) c.name = input.value.trim();
-    persist(); renderTabs(); renderStats();
+  const finish = (keepTypedName) => {
+    if (keepTypedName && input.value.trim()) category.name = input.value.trim();
+    scheduleSave(); renderTabs(); renderStats();
   };
-  input.onkeydown = (e) => { if (e.key === 'Enter') input.blur(); if (e.key === 'Escape') { input.onblur = null; finish(false); } };
+  input.onkeydown = (event) => {
+    if (event.key === 'Enter') input.blur();
+    if (event.key === 'Escape') { input.onblur = null; finish(false); }
+  };
   input.onblur = () => finish(true);
-  input.onclick = (e) => e.stopPropagation();
+  input.onclick = (event) => event.stopPropagation();
 }
 
-function catMenu(id, anchor) {
-  const c = cat(id);
+function createIconPicker(category) {
+  const container = document.createElement('div');
+  container.innerHTML = `<div class="menu-label">Icon</div><div class="emoji-grid">${CATEGORY_ICONS.map((icon) => `<button>${icon}</button>`).join('')}</div>`;
+  container.querySelectorAll('.emoji-grid button').forEach((button) => button.onclick = () => {
+    category.icon = button.textContent;
+    scheduleSave(); renderTabs(); renderStats(); closeMenu();
+  });
+  return container;
+}
+
+function showCategoryMenu(id, anchor) {
+  const category = getCategory(id);
+  const isFirst = state.categories[0].id === id;
+  const isLast = state.categories[state.categories.length - 1].id === id;
   showMenu(anchor, [
-    { icon: '✏️', label: 'Rename', onClick: () => renameCat(id) },
-    { icon: '⬅️', label: 'Move left', disabled: S.categories[0].id === id, onClick: () => moveCat(id, S.categories.findIndex((x) => x.id === id) - 1) },
-    { icon: '➡️', label: 'Move right', disabled: S.categories[S.categories.length - 1].id === id, onClick: () => moveCat(id, S.categories.findIndex((x) => x.id === id) + 1) },
-    { custom: () => {
-      const wrap = document.createElement('div');
-      wrap.innerHTML = `<div class="menu-label">Icon</div><div class="emoji-grid">${EMOJIS.map((e) => `<button>${e}</button>`).join('')}</div>`;
-      wrap.querySelectorAll('.emoji-grid button').forEach((b) => b.onclick = () => { c.icon = b.textContent; persist(); renderTabs(); renderStats(); closeMenu(); });
-      return wrap;
-    } },
-    { sep: true },
-    { icon: '🗑️', label: 'Delete list', danger: true, disabled: S.categories.length <= 1, onClick: () => deleteCat(id) },
+    { icon: '✏️', label: 'Rename', onClick: () => startRenamingCategory(id) },
+    { icon: '⬅️', label: 'Move left', disabled: isFirst, onClick: () => moveCategory(id, categoryIndex(id) - 1) },
+    { icon: '➡️', label: 'Move right', disabled: isLast, onClick: () => moveCategory(id, categoryIndex(id) + 1) },
+    { custom: () => createIconPicker(category) },
+    { separator: true },
+    { icon: '🗑️', label: 'Delete list', danger: true, disabled: state.categories.length <= 1, onClick: () => deleteCategory(id) },
   ]);
 }
 
-function deleteCat(id) {
-  if (S.categories.length <= 1) return;
-  const idx = S.categories.findIndex((c) => c.id === id);
-  const removedCat = S.categories[idx];
-  const removedTasks = S.tasks.filter((t) => t.catId === id);
-  S.categories.splice(idx, 1);
-  S.tasks = S.tasks.filter((t) => t.catId !== id);
-  if (S.activeCat === id) S.activeCat = S.categories[Math.max(0, idx - 1)].id;
+function deleteCategory(id) {
+  if (state.categories.length <= 1) return;
+  const index = categoryIndex(id);
+  const removedCategory = state.categories[index];
+  const removedTasks = state.tasks.filter((task) => task.categoryId === id);
+  state.categories.splice(index, 1);
+  state.tasks = state.tasks.filter((task) => task.categoryId !== id);
+  if (state.activeCategoryId === id) state.activeCategoryId = state.categories[Math.max(0, index - 1)].id;
   closeDetail();
-  persist(); renderTabs(); renderList(); renderStats();
-  toast(`Deleted “${removedCat.name}”`, () => {
-    S.categories.splice(idx, 0, removedCat);
-    S.tasks.push(...removedTasks);
-    S.activeCat = removedCat.id;
-    persist(); renderTabs(); renderList(); renderStats();
+  scheduleSave(); renderTabs(); renderTaskList(); renderStats();
+  showToast(`Deleted “${removedCategory.name}”`, () => {
+    state.categories.splice(index, 0, removedCategory);
+    state.tasks.push(...removedTasks);
+    state.activeCategoryId = removedCategory.id;
+    scheduleSave(); renderTabs(); renderTaskList(); renderStats();
   });
 }
 
-const ICON_SUB = '<svg viewBox="0 0 24 24"><path d="M5 12l4 4 10-10"/></svg>';
-const ICON_NOTE = '<svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z M14 3v5h5 M9 13h7 M9 17h5"/></svg>';
-const ICON_X = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+const ICON_SUBTASKS = '<svg viewBox="0 0 24 24"><path d="M5 12l4 4 10-10"/></svg>';
+const ICON_NOTES = '<svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z M14 3v5h5 M9 13h7 M9 17h5"/></svg>';
+const ICON_CLOSE = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 const ICON_CHECK = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 
-const STATUS = {
+const STATUSES = {
   todo: { label: 'To do' },
   progress: { label: 'Doing' },
   done: { label: 'Done' },
 };
+const STATUS_ORDER = ['todo', 'progress', 'done'];
 const STATUS_RANK = { progress: 0, todo: 1 };
 const PRIORITY_RANK = { high: 0, medium: 1, low: 2, none: 3 };
+const priorityOf = (task) => task.priority || 'none';
 
-function moveToEnd(t) {
-  S.tasks.splice(S.tasks.indexOf(t), 1);
-  S.tasks.push(t);
+function moveTaskToEnd(task) {
+  state.tasks.splice(state.tasks.indexOf(task), 1);
+  state.tasks.push(task);
 }
 
-function setStatus(t, s) {
-  if (t.status === s) return;
-  t.status = s;
-  t.done = s === 'done';
-  t.doneAt = t.done ? Date.now() : null;
-  moveToEnd(t);
+function setTaskStatus(task, status) {
+  if (task.status === status) return;
+  task.status = status;
+  task.done = status === 'done';
+  task.doneAt = task.done ? Date.now() : null;
+  moveTaskToEnd(task);
 }
 
-function statusPill(s, extra = '') {
-  return `<button class="status-pill st-${s} ${extra}"><span class="sdot"></span>${STATUS[s].label}</button>`;
+function statusPillHtml(status, extraClass = '') {
+  return `<button class="status-pill status-${status} ${extraClass}"><span class="status-dot"></span>${STATUSES[status].label}</button>`;
 }
 
-function statusMenu(anchor, t, after) {
-  showMenu(anchor, ['todo', 'progress', 'done'].map((s) => ({
-    icon: `<span class="status-pill st-${s} mini"><span class="sdot"></span></span>`,
-    label: STATUS[s].label, checked: t.status === s,
+const statusIconHtml = (status) => `<span class="status-pill status-${status} icon-only"><span class="status-dot"></span></span>`;
+const priorityDotHtml = (priority) => `<span class="priority-dot" style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${PRIORITIES[priority].color}"></span>`;
+
+function showStatusMenu(anchor, task, afterChange) {
+  showMenu(anchor, STATUS_ORDER.map((status) => ({
+    icon: statusIconHtml(status),
+    label: STATUSES[status].label, checked: task.status === status,
     onClick: () => {
-      const wasDone = t.status === 'done';
-      setStatus(t, s);
-      persist();
-      after?.(s, wasDone);
+      const wasDone = task.status === 'done';
+      setTaskStatus(task, status);
+      scheduleSave();
+      afterChange?.(status, wasDone);
     },
   })));
 }
 
-function taskRow(t, i, still = false) {
-  const subsDone = t.subtasks.filter((s) => s.done).length;
-  const meta = [];
-  if (t.priority && t.priority !== 'none') meta.push(`<span class="mi"><span class="pdot" style="background:${PRIORITY[t.priority].color}"></span>${PRIORITY[t.priority].label}</span>`);
-  if (t.subtasks.length) meta.push(`<span class="mi">${ICON_SUB}${subsDone}/${t.subtasks.length}</span>`);
-  if (t.notes || t.desc) meta.push(`<span class="mi">${ICON_NOTE}</span>`);
-  const shownDate = t.date && t.date !== todayISO() ? fmtDate(t.date) : '';
-  const when = [shownDate, fmtTime(t.time)].filter(Boolean).join(', ');
-  if (when) meta.push(`<span class="mi">${esc(when)}</span>`);
+function taskRowHtml(task, rowIndex, skipEnterAnimation = false) {
+  const completedSubtasks = task.subtasks.filter((subtask) => subtask.done).length;
+  const metaItems = [];
+  if (task.priority && task.priority !== 'none') metaItems.push(`<span class="meta-item"><span class="priority-dot" style="background:${PRIORITIES[task.priority].color}"></span>${PRIORITIES[task.priority].label}</span>`);
+  if (task.subtasks.length) metaItems.push(`<span class="meta-item">${ICON_SUBTASKS}${completedSubtasks}/${task.subtasks.length}</span>`);
+  if (task.notes || task.description) metaItems.push(`<span class="meta-item">${ICON_NOTES}</span>`);
+  const shownDate = task.date && task.date !== todayIsoDate() ? formatDateForDisplay(task.date) : '';
+  const when = [shownDate, formatTimeForDisplay(task.time)].filter(Boolean).join(', ');
+  if (when) metaItems.push(`<span class="meta-item">${escapeHtml(when)}</span>`);
   return `
-    <li class="task ${t.status === 'done' ? 'done' : ''} ${t.id === openId ? 'selected' : ''} ${still ? 'still' : ''}" data-id="${t.id}" draggable="true" style="--i:${i}">
-      <button class="check" title="Complete">${ICON_CHECK}</button>
-      <div class="t-main">
-        <div class="t-title">${esc(t.title)}</div>
-        <div class="t-meta">${meta.join('')}</div>
+    <li class="task ${task.status === 'done' ? 'done' : ''} ${task.id === openTaskId ? 'selected' : ''} ${skipEnterAnimation ? 'no-enter-animation' : ''}" data-id="${task.id}" draggable="true" style="--row-index:${rowIndex}">
+      <button class="checkbox" title="Complete">${ICON_CHECK}</button>
+      <div class="task-body">
+        <div class="task-title">${escapeHtml(task.title)}</div>
+        <div class="task-meta">${metaItems.join('')}</div>
       </div>
-      ${statusPill(t.status)}
-      <button class="t-del" title="Delete">${ICON_X}</button>
+      ${statusPillHtml(task.status)}
+      <button class="delete-button" title="Delete">${ICON_CLOSE}</button>
     </li>`;
 }
 
-function sortActive(list) {
-  return list
-    .filter((t) => t.status !== 'done')
-    .map((t, i) => [t, i])
-    .sort(([a, ai], [b, bi]) =>
-      STATUS_RANK[a.status] - STATUS_RANK[b.status] ||
-      PRIORITY_RANK[a.priority || 'none'] - PRIORITY_RANK[b.priority || 'none'] ||
-      ai - bi)
-    .map(([t]) => t);
+function sortOpenTasks(tasks) {
+  return tasks
+    .filter((task) => task.status !== 'done')
+    .map((task, addedOrder) => [task, addedOrder])
+    .sort(([first, firstOrder], [second, secondOrder]) =>
+      STATUS_RANK[first.status] - STATUS_RANK[second.status] ||
+      PRIORITY_RANK[priorityOf(first)] - PRIORITY_RANK[priorityOf(second)] ||
+      firstOrder - secondOrder)
+    .map(([task]) => task);
 }
 
-function rowPositions() {
-  const m = new Map();
-  document.querySelectorAll('#tasks .task').forEach((el) => m.set(el.dataset.id, el.getBoundingClientRect().top));
-  return m;
+function measureRowTops() {
+  const rowTops = new Map();
+  document.querySelectorAll('#taskList .task').forEach((row) => rowTops.set(row.dataset.id, row.getBoundingClientRect().top));
+  return rowTops;
 }
 
-function glide(before) {
-  document.querySelectorAll('#tasks .task').forEach((el) => {
-    const top = before.get(el.dataset.id);
-    if (top == null) { el.classList.remove('still'); return; }
-    const dy = top - el.getBoundingClientRect().top;
-    if (Math.abs(dy) > MIN_GLIDE_DISTANCE_PX) el.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: ROW_GLIDE_MS, easing: GLIDE_EASING });
+function glideRowsFrom(previousRowTops) {
+  document.querySelectorAll('#taskList .task').forEach((row) => {
+    const previousTop = previousRowTops.get(row.dataset.id);
+    if (previousTop == null) { row.classList.remove('no-enter-animation'); return; }
+    const offsetY = previousTop - row.getBoundingClientRect().top;
+    if (Math.abs(offsetY) > MIN_GLIDE_DISTANCE_PX) row.animate([{ transform: `translateY(${offsetY}px)` }, { transform: 'none' }], { duration: ROW_GLIDE_MS, easing: GLIDE_EASING });
   });
 }
 
-function renderList({ animate = false } = {}) {
-  const ul = $('#tasks');
-  const all = catTasks();
-  if (!all.length) {
-    ul.innerHTML = EMPTY_LIST_HTML;
+function renderTaskList({ animate = false } = {}) {
+  const list = select('#taskList');
+  const categoryTasks = getCurrentCategoryTasks();
+  if (!categoryTasks.length) {
+    list.innerHTML = EMPTY_LIST_HTML;
     return;
   }
-  const before = animate ? rowPositions() : null;
-  const active = sortActive(all);
-  const done = all.filter((t) => t.status === 'done').sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0));
+  const previousRowTops = animate ? measureRowTops() : null;
+  const openTasks = sortOpenTasks(categoryTasks);
+  const completedTasks = categoryTasks.filter((task) => task.status === 'done').sort((first, second) => (second.doneAt || 0) - (first.doneAt || 0));
 
-  let html = active.length
-    ? active.map((t, i) => taskRow(t, i, animate)).join('')
-    : `<li class="empty small"><span class="big">🌸</span>All caught up!</li>`;
-  if (done.length) {
-    html += `<li class="done-toggle ${S.showDone ? 'open' : ''}"><button id="doneToggle">
-      <svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>Completed<span class="n">${done.length}</span></button></li>`;
-    if (S.showDone) html += done.map((t, i) => taskRow(t, i, animate)).join('');
+  let html = openTasks.length
+    ? openTasks.map((task, rowIndex) => taskRowHtml(task, rowIndex, animate)).join('')
+    : `<li class="empty small"><span class="empty-icon">🌸</span>All caught up!</li>`;
+  if (completedTasks.length) {
+    html += `<li class="completed-toggle ${state.showDone ? 'open' : ''}"><button id="completedToggle">
+      <svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>Completed<span class="completed-count">${completedTasks.length}</span></button></li>`;
+    if (state.showDone) html += completedTasks.map((task, rowIndex) => taskRowHtml(task, rowIndex, animate)).join('');
   }
-  ul.innerHTML = html;
-  if (before) glide(before);
+  list.innerHTML = html;
+  if (previousRowTops) glideRowsFrom(previousRowTops);
 }
 
-let reflowTimer;
-function reflow(id, delay = 0) {
-  clearTimeout(reflowTimer);
-  reflowTimer = setTimeout(() => {
-    const t = task(id);
-    const li = document.querySelector(`.task[data-id="${id}"]`);
-    if (t && li && t.status === 'done' && !S.showDone) {
-      li.style.height = li.offsetHeight + 'px';
-      li.classList.add('leaving');
-      setTimeout(() => renderList({ animate: true }), ROW_LEAVE_MS);
-    } else renderList({ animate: true });
+function fadeOutRow(row, afterFade) {
+  row.style.height = row.offsetHeight + 'px';
+  row.classList.add('leaving');
+  setTimeout(afterFade, ROW_LEAVE_MS);
+}
+
+let resortTimer;
+function scheduleResort(taskId, delay = 0) {
+  clearTimeout(resortTimer);
+  resortTimer = setTimeout(() => {
+    const task = getTask(taskId);
+    const row = getTaskRow(taskId);
+    const rowWillBeHidden = task && row && task.status === 'done' && !state.showDone;
+    if (rowWillBeHidden) fadeOutRow(row, () => renderTaskList({ animate: true }));
+    else renderTaskList({ animate: true });
   }, delay);
 }
 
-function updateRow(id) {
-  const t = task(id);
-  const li = document.querySelector(`.task[data-id="${id}"]`);
-  if (!t || !li) return;
-  const tmp = document.createElement('div');
-  tmp.innerHTML = taskRow(t, 0, true).trim();
-  li.replaceWith(tmp.firstChild);
+function rerenderTaskRow(taskId) {
+  const task = getTask(taskId);
+  const row = getTaskRow(taskId);
+  if (!task || !row) return;
+  const template = document.createElement('div');
+  template.innerHTML = taskRowHtml(task, 0, true).trim();
+  row.replaceWith(template.firstChild);
 }
 
-$('#tasks').addEventListener('click', (e) => {
-  if (e.target.closest('#doneToggle')) {
-    S.showDone = !S.showDone;
-    persist();
-    return renderList({ animate: true });
+const taskListElement = select('#taskList');
+
+taskListElement.addEventListener('click', (event) => {
+  if (event.target.closest('#completedToggle')) {
+    state.showDone = !state.showDone;
+    scheduleSave();
+    return renderTaskList({ animate: true });
   }
-  const li = e.target.closest('.task');
-  if (!li) return;
-  const id = li.dataset.id;
-  if (e.target.closest('.check')) return toggleTask(id, li);
-  if (e.target.closest('.t-del')) return deleteTask(id);
-  if (e.target.closest('.status-pill')) {
-    return statusMenu(e.target.closest('.status-pill'), task(id), (s, wasDone) => afterStatusChange(id, s, wasDone));
-  }
-  openId === id ? closeDetail() : openDetail(id);
+  const row = event.target.closest('.task');
+  if (!row) return;
+  const taskId = row.dataset.id;
+  if (event.target.closest('.checkbox')) return toggleTaskDone(taskId, row);
+  if (event.target.closest('.delete-button')) return deleteTask(taskId);
+  const statusPill = event.target.closest('.status-pill');
+  if (statusPill) return showStatusMenu(statusPill, getTask(taskId), (status, wasDone) => onStatusChanged(taskId, status, wasDone));
+  if (openTaskId === taskId) closeDetail();
+  else openDetail(taskId);
 });
-$('#tasks').addEventListener('contextmenu', (e) => {
-  const li = e.target.closest('.task');
-  if (!li) return;
-  e.preventDefault();
-  taskMenu(li.dataset.id, { x: e.clientX, y: e.clientY });
+taskListElement.addEventListener('contextmenu', (event) => {
+  const row = event.target.closest('.task');
+  if (!row) return;
+  event.preventDefault();
+  showTaskMenu(row.dataset.id, { x: event.clientX, y: event.clientY });
 });
 
-let dragTask = null;
-const tasksList = $('#tasks');
+let draggedTask = null;
 
 const canReorderOnto = (dragged, target) =>
   target !== dragged &&
   dragged.status !== 'done' &&
   target.status === dragged.status &&
-  (target.priority || 'none') === (dragged.priority || 'none');
-const isAbove = (a, b) => S.tasks.indexOf(a) < S.tasks.indexOf(b);
+  priorityOf(target) === priorityOf(dragged);
+const isBefore = (first, second) => state.tasks.indexOf(first) < state.tasks.indexOf(second);
 
 function reorderTask(dragged, target) {
-  const goesAfter = isAbove(dragged, target);
-  S.tasks.splice(S.tasks.indexOf(dragged), 1);
-  S.tasks.splice(S.tasks.indexOf(target) + (goesAfter ? 1 : 0), 0, dragged);
-  persist();
-  renderList({ animate: true });
+  const goesAfter = isBefore(dragged, target);
+  state.tasks.splice(state.tasks.indexOf(dragged), 1);
+  state.tasks.splice(state.tasks.indexOf(target) + (goesAfter ? 1 : 0), 0, dragged);
+  scheduleSave();
+  renderTaskList({ animate: true });
 }
 
-const clearTaskRowMarks = () => tasksList.querySelectorAll('.drop-above, .drop-below').forEach((el) => el.classList.remove('drop-above', 'drop-below'));
+const clearRowDropMarks = (list) => list.querySelectorAll('.drop-above, .drop-below').forEach((row) => row.classList.remove('drop-above', 'drop-below'));
 function endTaskDrag() {
-  dragTask = null;
-  clearTaskRowMarks();
-  tasksList.querySelectorAll('.task.dragging').forEach((el) => el.classList.remove('dragging'));
-  tabsNav.querySelectorAll('.tab.drop-into').forEach((el) => el.classList.remove('drop-into'));
+  draggedTask = null;
+  clearRowDropMarks(taskListElement);
+  taskListElement.querySelectorAll('.task.dragging').forEach((row) => row.classList.remove('dragging'));
+  clearTabDropIntoMarks();
 }
 
-tasksList.addEventListener('dragstart', (e) => {
-  const li = e.target.closest('.task'); if (!li) return;
-  dragTask = task(li.dataset.id);
-  e.dataTransfer.effectAllowed = 'move';
-  e.dataTransfer.setData('text/plain', dragTask.id);
-  li.addEventListener('dragend', endTaskDrag, { once: true });
-  requestAnimationFrame(() => li.classList.add('dragging'));
+taskListElement.addEventListener('dragstart', (event) => {
+  const row = event.target.closest('.task'); if (!row) return;
+  draggedTask = getTask(row.dataset.id);
+  event.dataTransfer.effectAllowed = 'move';
+  event.dataTransfer.setData('text/plain', draggedTask.id);
+  row.addEventListener('dragend', endTaskDrag, { once: true });
+  requestAnimationFrame(() => row.classList.add('dragging'));
 });
-tasksList.addEventListener('dragover', (e) => {
-  if (!dragTask) return;
-  clearTaskRowMarks();
-  const li = e.target.closest('.task'); if (!li) return;
-  const target = task(li.dataset.id);
-  if (!canReorderOnto(dragTask, target)) return;
-  e.preventDefault();
-  li.classList.add(isAbove(dragTask, target) ? 'drop-below' : 'drop-above');
+taskListElement.addEventListener('dragover', (event) => {
+  if (!draggedTask) return;
+  clearRowDropMarks(taskListElement);
+  const row = event.target.closest('.task'); if (!row) return;
+  const target = getTask(row.dataset.id);
+  if (!canReorderOnto(draggedTask, target)) return;
+  event.preventDefault();
+  row.classList.add(isBefore(draggedTask, target) ? 'drop-below' : 'drop-above');
 });
-tasksList.addEventListener('drop', (e) => {
-  if (!dragTask) return;
-  e.preventDefault();
-  const dragged = dragTask;
-  const target = task(e.target.closest('.task').dataset.id);
+taskListElement.addEventListener('drop', (event) => {
+  if (!draggedTask) return;
+  event.preventDefault();
+  const dragged = draggedTask;
+  const target = getTask(event.target.closest('.task').dataset.id);
   endTaskDrag();
   reorderTask(dragged, target);
 });
 
-function afterStatusChange(id, s, wasDone) {
-  const li = document.querySelector(`.task[data-id="${id}"]`);
-  if (li) {
-    updateRow(id);
-    if (s === 'done' && !wasDone) {
-      const chk = document.querySelector(`.task[data-id="${id}"] .check`);
-      chk.classList.add('pop'); burst(chk);
-    }
-  }
-  if (openId === id) renderStatus();
-  renderStats(s === 'done' && !wasDone);
-  reflow(id, s === 'done' ? RESORT_DELAY_AFTER_DONE_MS : RESORT_DELAY_AFTER_CHANGE_MS);
+function popCheckbox(checkbox, done) {
+  restartAnimation(checkbox, 'pop');
+  if (done) burstParticles(checkbox);
 }
 
-function toggleTask(id, li) {
-  const t = task(id);
-  setStatus(t, t.status === 'done' ? 'todo' : 'done');
-  persist();
-  li = li || document.querySelector(`.task[data-id="${id}"]`);
-  if (li) {
-    li.classList.toggle('done', t.done);
-    const chk = li.querySelector('.check');
-    chk.classList.remove('pop'); void chk.offsetWidth; chk.classList.add('pop');
-    if (t.done) burst(chk);
-    const pill = li.querySelector('.status-pill');
-    pill.outerHTML = statusPill(t.status, 'swap');
+function onStatusChanged(taskId, status, wasDone) {
+  const justCompleted = status === 'done' && !wasDone;
+  if (getTaskRow(taskId)) {
+    rerenderTaskRow(taskId);
+    if (justCompleted) popCheckbox(getTaskRow(taskId).querySelector('.checkbox'), true);
   }
-  if (openId === id) renderStatus();
-  renderStats(t.done);
-  reflow(id, t.done ? RESORT_DELAY_AFTER_DONE_MS : RESORT_DELAY_AFTER_UNDONE_MS);
+  if (openTaskId === taskId) renderDetailStatus();
+  renderStats(justCompleted);
+  scheduleResort(taskId, status === 'done' ? RESORT_DELAY_AFTER_DONE_MS : RESORT_DELAY_AFTER_CHANGE_MS);
 }
 
-function burst(el) {
-  for (let i = 0; i < BURST_PARTICLES; i++) {
-    const p = document.createElement('span');
-    p.className = 'burst';
-    p.style.setProperty('--a', `${i * BURST_ANGLE_STEP_DEG + Math.random() * BURST_ANGLE_JITTER_DEG}deg`);
-    p.style.background = BURST_COLORS[i % BURST_COLORS.length];
-    el.appendChild(p);
-    setTimeout(() => p.remove(), BURST_LIFETIME_MS);
+function toggleTaskDone(taskId, row) {
+  const task = getTask(taskId);
+  setTaskStatus(task, task.status === 'done' ? 'todo' : 'done');
+  scheduleSave();
+  row = row || getTaskRow(taskId);
+  if (row) {
+    row.classList.toggle('done', task.done);
+    popCheckbox(row.querySelector('.checkbox'), task.done);
+    row.querySelector('.status-pill').outerHTML = statusPillHtml(task.status, 'swap');
+  }
+  if (openTaskId === taskId) renderDetailStatus();
+  renderStats(task.done);
+  scheduleResort(taskId, task.done ? RESORT_DELAY_AFTER_DONE_MS : RESORT_DELAY_AFTER_UNDONE_MS);
+}
+
+function burstParticles(element) {
+  for (let particleIndex = 0; particleIndex < BURST_PARTICLES; particleIndex++) {
+    const particle = document.createElement('span');
+    particle.className = 'burst-particle';
+    particle.style.setProperty('--burst-angle', `${particleIndex * BURST_ANGLE_STEP_DEG + Math.random() * BURST_ANGLE_JITTER_DEG}deg`);
+    particle.style.background = BURST_COLORS[particleIndex % BURST_COLORS.length];
+    element.appendChild(particle);
+    setTimeout(() => particle.remove(), BURST_LIFETIME_MS);
   }
 }
 
 function addTask(text) {
-  const { title, time, priority } = parseQuickAdd(text);
-  const t = {
-    id: uid(), catId: S.activeCat, title, time, status: 'todo', done: false, date: todayISO(),
-    desc: '', priority, subtasks: [], notes: '', createdAt: Date.now(),
+  const { title, time, priority } = parseQuickAddText(text);
+  const task = {
+    id: createId(), categoryId: state.activeCategoryId, title, time, status: 'todo', done: false, date: todayIsoDate(),
+    description: '', priority, subtasks: [], notes: '', createdAt: Date.now(),
   };
-  S.tasks.push(t);
-  persist();
-  renderList({ animate: true });
-  document.querySelector(`.task[data-id="${t.id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  state.tasks.push(task);
+  scheduleSave();
+  renderTaskList({ animate: true });
+  getTaskRow(task.id)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   renderStats();
 }
 
-function deleteTask(id) {
-  const idx = S.tasks.findIndex((t) => t.id === id);
-  if (idx < 0) return;
-  const [removed] = S.tasks.splice(idx, 1);
-  persist();
-  if (openId === id) closeDetail();
-  const li = document.querySelector(`.task[data-id="${id}"]`);
-  const after = () => { renderList({ animate: true }); renderStats(); };
-  if (li) { li.style.height = li.offsetHeight + 'px'; li.classList.add('leaving'); setTimeout(after, ROW_LEAVE_MS); } else after();
-  toast(`Deleted “${removed.title.slice(0, TOAST_TITLE_MAX_CHARS)}”`, () => {
-    S.tasks.splice(idx, 0, removed);
-    persist(); renderList({ animate: true }); renderStats();
+function deleteTask(taskId) {
+  const index = state.tasks.findIndex((task) => task.id === taskId);
+  if (index < 0) return;
+  const [removedTask] = state.tasks.splice(index, 1);
+  scheduleSave();
+  if (openTaskId === taskId) closeDetail();
+  const row = getTaskRow(taskId);
+  const rerender = () => { renderTaskList({ animate: true }); renderStats(); };
+  if (row) fadeOutRow(row, rerender); else rerender();
+  showToast(`Deleted “${removedTask.title.slice(0, TOAST_TITLE_MAX_CHARS)}”`, () => {
+    state.tasks.splice(index, 0, removedTask);
+    scheduleSave(); renderTaskList({ animate: true }); renderStats();
   });
 }
 
-function taskMenu(id, anchor, { offerOpenDetails = true } = {}) {
-  const t = task(id);
-  const others = S.categories.filter((c) => c.id !== t.catId);
-  const setTo = (s) => () => { const was = t.status === 'done'; setStatus(t, s); persist(); afterStatusChange(id, s, was); };
+function showTaskMenu(taskId, anchor, { offerOpenDetails = true } = {}) {
+  const task = getTask(taskId);
+  const otherCategories = state.categories.filter((category) => category.id !== task.categoryId);
+  const setStatusTo = (status) => () => {
+    const wasDone = task.status === 'done';
+    setTaskStatus(task, status);
+    scheduleSave();
+    onStatusChanged(taskId, status, wasDone);
+  };
   showMenu(anchor, [
-    ...(offerOpenDetails ? [{ icon: '📄', label: 'Open details', onClick: () => openDetail(id) }] : []),
+    ...(offerOpenDetails ? [{ icon: '📄', label: 'Open details', onClick: () => openDetail(taskId) }] : []),
     { label: 'Status', header: true },
-    ...['todo', 'progress', 'done'].map((s) => ({
-      icon: `<span class="status-pill st-${s} mini"><span class="sdot"></span></span>`,
-      label: STATUS[s].label, checked: t.status === s, onClick: setTo(s),
+    ...STATUS_ORDER.map((status) => ({
+      icon: statusIconHtml(status),
+      label: STATUSES[status].label, checked: task.status === status, onClick: setStatusTo(status),
     })),
     { label: 'Priority', header: true },
-    ...['high', 'medium', 'low', 'none'].map((p) => ({
-      icon: `<span class="pdot" style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${PRIORITY[p].color}"></span>`,
-      label: PRIORITY[p].label, checked: (t.priority || 'none') === p, onClick: () => setPriority(id, p),
+    ...PRIORITY_ORDER.map((priority) => ({
+      icon: priorityDotHtml(priority),
+      label: PRIORITIES[priority].label, checked: priorityOf(task) === priority, onClick: () => setTaskPriority(taskId, priority),
     })),
-    { sep: true },
-    { icon: '📋', label: 'Duplicate', onClick: () => duplicateTask(id) },
-    ...(others.length ? [{ sep: true }, { label: 'Move to', header: true }, ...others.map((c) => ({ icon: c.icon, label: c.name, onClick: () => moveTask(id, c.id) }))] : []),
-    { sep: true },
-    { icon: '🗑️', label: 'Delete', danger: true, onClick: () => deleteTask(id) },
+    { separator: true },
+    { icon: '📋', label: 'Duplicate', onClick: () => duplicateTask(taskId) },
+    ...(otherCategories.length ? [
+      { separator: true },
+      { label: 'Move to', header: true },
+      ...otherCategories.map((category) => ({ icon: category.icon, label: category.name, onClick: () => moveTaskToCategory(taskId, category.id) })),
+    ] : []),
+    { separator: true },
+    { icon: '🗑️', label: 'Delete', danger: true, onClick: () => deleteTask(taskId) },
   ]);
 }
 
-function duplicateTask(id) {
-  const t = task(id);
-  const copy = { ...structuredClone(t), id: uid(), title: t.title + ' (copy)', status: 'todo', done: false, doneAt: null, createdAt: Date.now() };
-  copy.subtasks.forEach((s) => (s.id = uid()));
-  S.tasks.splice(S.tasks.indexOf(t) + 1, 0, copy);
-  persist(); renderList({ animate: true }); renderStats();
+function duplicateTask(taskId) {
+  const task = getTask(taskId);
+  const copy = { ...structuredClone(task), id: createId(), title: task.title + ' (copy)', status: 'todo', done: false, doneAt: null, createdAt: Date.now() };
+  copy.subtasks.forEach((subtask) => (subtask.id = createId()));
+  state.tasks.splice(state.tasks.indexOf(task) + 1, 0, copy);
+  scheduleSave(); renderTaskList({ animate: true }); renderStats();
 }
 
-function moveTask(id, catId) {
-  const t = task(id);
-  t.catId = catId;
-  moveToEnd(t);
-  persist();
-  if (openId === id) closeDetail();
-  renderList({ animate: true }); renderStats();
-  toast(`Moved to ${cat(catId).icon} ${cat(catId).name}`);
+function moveTaskToCategory(taskId, categoryId) {
+  const task = getTask(taskId);
+  task.categoryId = categoryId;
+  moveTaskToEnd(task);
+  scheduleSave();
+  if (openTaskId === taskId) closeDetail();
+  renderTaskList({ animate: true }); renderStats();
+  const category = getCategory(categoryId);
+  showToast(`Moved to ${category.icon} ${category.name}`);
 }
 
-$('#addForm').addEventListener('submit', (e) => {
-  e.preventDefault();
-  const input = $('#addInput');
+select('#addTaskForm').addEventListener('submit', (event) => {
+  event.preventDefault();
+  const input = select('#addTaskInput');
   if (!input.value.trim()) return;
   addTask(input.value);
   input.value = '';
 });
 
-let animating = Promise.resolve();
+let detailAnimation = Promise.resolve();
+const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
-async function openDetail(id) {
-  openId = id;
-  document.querySelectorAll('.task').forEach((el) => el.classList.toggle('selected', el.dataset.id === id));
+async function openDetail(taskId) {
+  openTaskId = taskId;
+  document.querySelectorAll('.task').forEach((row) => row.classList.toggle('selected', row.dataset.id === taskId));
   fillDetail();
-  if (document.body.classList.contains('expanded')) {
-    const d = $('#detail'); d.style.opacity = DETAIL_SWAP_OPACITY;
-    requestAnimationFrame(() => { d.style.opacity = ''; });
+  const detailAlreadyOpen = document.body.classList.contains('expanded');
+  if (detailAlreadyOpen) {
+    const detailPanel = select('#detailPanel');
+    detailPanel.style.opacity = DETAIL_SWAP_OPACITY;
+    requestAnimationFrame(() => { detailPanel.style.opacity = ''; });
     return;
   }
-  await animating;
-  animating = (async () => {
-    const side = await api.expandSide();
+  await detailAnimation;
+  detailAnimation = (async () => {
+    const side = await api.getExpandSide();
     document.body.classList.toggle('side-left', side === 'left');
     await api.setExpanded(true);
     document.body.classList.add('expanded');
-    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    await nextFrame();
+    await nextFrame();
     document.body.classList.add('open');
-    autosizeAll();
+    fitDetailTextareas();
   })();
-  await animating;
-  const t = task(id);
-  if (t && t.title === '') $('#dTitle').focus();
+  await detailAnimation;
+  const task = getTask(taskId);
+  if (task && task.title === '') select('#detailTitle').focus();
 }
 
 async function closeDetail() {
-  if (!openId && !document.body.classList.contains('expanded')) return;
-  openId = null;
-  document.querySelectorAll('.task.selected').forEach((el) => el.classList.remove('selected'));
-  await animating;
-  animating = (async () => {
+  if (!openTaskId && !document.body.classList.contains('expanded')) return;
+  openTaskId = null;
+  document.querySelectorAll('.task.selected').forEach((row) => row.classList.remove('selected'));
+  await detailAnimation;
+  detailAnimation = (async () => {
     document.body.classList.remove('open');
-    await new Promise((r) => setTimeout(r, DETAIL_CLOSE_MS));
-    if (openId) { document.body.classList.add('open'); return; }
+    await wait(DETAIL_CLOSE_MS);
+    const reopenedWhileClosing = openTaskId;
+    if (reopenedWhileClosing) { document.body.classList.add('open'); return; }
     document.body.classList.remove('expanded');
     await api.setExpanded(false);
   })();
-  await animating;
+  await detailAnimation;
 }
 
-function autosize(el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; }
-const autosizeAll = () => ['#dTitle', '#dDesc', '#dNotes'].forEach((s) => autosize($(s)));
+function fitTextareaHeight(textarea) { textarea.style.height = 'auto'; textarea.style.height = textarea.scrollHeight + 'px'; }
+const fitDetailTextareas = () => ['#detailTitle', '#detailDescription', '#detailNotes'].forEach((selector) => fitTextareaHeight(select(selector)));
 
 function fillDetail() {
-  const t = task(openId);
+  const task = getTask(openTaskId);
 
-  if (!t) return;
+  if (!task) return;
 
-  $('#dTitle').value = t.title;
-  $('#dDesc').value = t.desc || '';
-  $('#dNotes').value = t.notes || '';
+  select('#detailTitle').value = task.title;
+  select('#detailDescription').value = task.description || '';
+  select('#detailNotes').value = task.notes || '';
 
-  requestAnimationFrame(autosizeAll);
-  
-  renderStatus();
-  renderPriority();
+  requestAnimationFrame(fitDetailTextareas);
+
+  renderDetailStatus();
+  renderDetailPriority();
   renderDateTime();
-  renderSubs();
+  renderSubtasks();
   renderCreated();
 }
 
 function renderCreated() {
-  const t = task(openId);
-  $('#dCreated').textContent = 'Created ' + new Date(t.createdAt).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: !S.use24HourTime });
+  const task = getTask(openTaskId);
+  const createdText = new Date(task.createdAt).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: !state.use24HourTime });
+  select('#detailCreated').textContent = 'Created ' + createdText;
 }
 
 function renderDateTime() {
-  const t = task(openId);
-  $('#dDateLabel').textContent = t.date ? fmtDate(t.date) : 'Empty';
-  $('#dDateBtn').classList.toggle('empty', !t.date);
-  $('#dDateBtn').classList.toggle('overdue', !!t.date && !t.done && t.date < todayISO());
-  $('#dTimeLabel').textContent = t.time ? fmtTime(t.time) : 'Empty';
-  $('#dTimeBtn').classList.toggle('empty', !t.time);
+  const task = getTask(openTaskId);
+  select('#detailDateLabel').textContent = task.date ? formatDateForDisplay(task.date) : 'Empty';
+  select('#detailDateButton').classList.toggle('empty', !task.date);
+  select('#detailDateButton').classList.toggle('overdue', !!task.date && !task.done && task.date < todayIsoDate());
+  select('#detailTimeLabel').textContent = task.time ? formatTimeForDisplay(task.time) : 'Empty';
+  select('#detailTimeButton').classList.toggle('empty', !task.time);
 }
 
-function renderStatus() {
-  const t = task(openId); if (!t) return;
-  $('#dStatus').innerHTML = statusPill(t.status, 'big');
+function renderDetailStatus() {
+  const task = getTask(openTaskId); if (!task) return;
+  select('#detailStatus').innerHTML = statusPillHtml(task.status, 'large');
 }
-$('#dStatus').onclick = (e) => {
-  const id = openId;
-  statusMenu(e.currentTarget, task(id), (s, wasDone) => afterStatusChange(id, s, wasDone));
+select('#detailStatus').onclick = (event) => {
+  const taskId = openTaskId;
+  showStatusMenu(event.currentTarget, getTask(taskId), (status, wasDone) => onStatusChanged(taskId, status, wasDone));
 };
 
-function setPriority(id, p) {
-  const t = task(id);
-  if (!t || t.priority === p) return;
-  t.priority = p;
-  persist();
-  if (openId === id) renderPriority();
-  updateRow(id);
-  reflow(id, RESORT_DELAY_AFTER_CHANGE_MS);
+function setTaskPriority(taskId, priority) {
+  const task = getTask(taskId);
+  if (!task || task.priority === priority) return;
+  task.priority = priority;
+  scheduleSave();
+  if (openTaskId === taskId) renderDetailPriority();
+  rerenderTaskRow(taskId);
+  scheduleResort(taskId, RESORT_DELAY_AFTER_CHANGE_MS);
 }
 
-function renderPriority() {
-  const p = task(openId).priority || 'none';
-  $('#dPriority').innerHTML = `<span class="chip prio-${p}">${p === 'none' ? 'Set priority' : PRIORITY[p].label}<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></span>`;
+function renderDetailPriority() {
+  const priority = priorityOf(getTask(openTaskId));
+  const label = priority === 'none' ? 'Set priority' : PRIORITIES[priority].label;
+  select('#detailPriority').innerHTML = `<span class="chip priority-${priority}">${label}<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></span>`;
 }
 
-function renderSubs() {
-  const t = task(openId);
-  const done = t.subtasks.filter((s) => s.done).length;
-  $('#dSubCount').textContent = `${done} / ${t.subtasks.length}`;
-  $('#dSubs').innerHTML = t.subtasks.map((s) => `
-    <li class="sub ${s.done ? 'done' : ''}" data-id="${s.id}" draggable="true">
-      <button class="check ${s.done ? 'on' : ''}">${ICON_CHECK}</button>
-      <span class="sub-text" spellcheck="false">${esc(s.text)}</span>
-      <button class="t-del" title="Remove">${ICON_X}</button>
+const subtaskCountText = (task) => `${task.subtasks.filter((subtask) => subtask.done).length} / ${task.subtasks.length}`;
+
+function renderSubtasks() {
+  const task = getTask(openTaskId);
+  select('#detailSubtaskCount').textContent = subtaskCountText(task);
+  select('#detailSubtasks').innerHTML = task.subtasks.map((subtask) => `
+    <li class="subtask ${subtask.done ? 'done' : ''}" data-id="${subtask.id}" draggable="true">
+      <button class="checkbox ${subtask.done ? 'on' : ''}">${ICON_CHECK}</button>
+      <span class="subtask-text" spellcheck="false">${escapeHtml(subtask.text)}</span>
+      <button class="delete-button" title="Remove">${ICON_CLOSE}</button>
     </li>`).join('');
 }
 
-function bindText(sel, key, after) {
-  const el = $(sel);
-  el.addEventListener('input', () => {
-    const t = task(openId); if (!t) return;
-    t[key] = key === 'title' ? el.value.replace(/\n/g, ' ') : el.value;
-    autosize(el);
-    persist();
-    after?.();
+function bindDetailTextField(selector, field, afterInput) {
+  const textarea = select(selector);
+  textarea.addEventListener('input', () => {
+    const task = getTask(openTaskId); if (!task) return;
+    task[field] = field === 'title' ? textarea.value.replace(/\n/g, ' ') : textarea.value;
+    fitTextareaHeight(textarea);
+    scheduleSave();
+    afterInput?.();
   });
 }
-bindText('#dTitle', 'title', () => updateRow(openId));
-bindText('#dDesc', 'desc', () => updateRow(openId));
-bindText('#dNotes', 'notes', () => updateRow(openId));
-$('#dTitle').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('#dDesc').focus(); } });
+bindDetailTextField('#detailTitle', 'title', () => rerenderTaskRow(openTaskId));
+bindDetailTextField('#detailDescription', 'description', () => rerenderTaskRow(openTaskId));
+bindDetailTextField('#detailNotes', 'notes', () => rerenderTaskRow(openTaskId));
+select('#detailTitle').addEventListener('keydown', (event) => {
+  if (event.key === 'Enter') { event.preventDefault(); select('#detailDescription').focus(); }
+});
 
-const isoOf = (d) => `${d.getFullYear()}-${padTimePart(d.getMonth() + 1)}-${padTimePart(d.getDate())}`;
-function setDate(v) { task(openId).date = v; persist(); renderDateTime(); updateRow(openId); }
-function setTime(v) { task(openId).time = v; persist(); renderDateTime(); updateRow(openId); }
+const toIsoDate = (date) => `${date.getFullYear()}-${padTimePart(date.getMonth() + 1)}-${padTimePart(date.getDate())}`;
+function setOpenTaskDate(isoDate) { getTask(openTaskId).date = isoDate; scheduleSave(); renderDateTime(); rerenderTaskRow(openTaskId); }
+function setOpenTaskTime(hhmm) { getTask(openTaskId).time = hhmm; scheduleSave(); renderDateTime(); rerenderTaskRow(openTaskId); }
 
-function datePicker(anchor, value, onPick) {
-  const view = value ? new Date(value + 'T00:00:00') : new Date();
-  view.setDate(1);
-  const wrap = document.createElement('div');
-  wrap.className = 'cal';
-  const today = todayISO();
-  const shift = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return isoOf(d); };
-  const draw = (dir = 0) => {
-    const start = new Date(view); start.setDate(1 - start.getDay());
-    let days = '';
-    for (let i = 0; i < CALENDAR_CELLS; i++) {
-      const d = new Date(start); d.setDate(start.getDate() + i);
-      const iso = isoOf(d);
-      const cls = [d.getMonth() !== view.getMonth() && 'out', iso === today && 'today', iso === value && 'sel'].filter(Boolean).join(' ');
-      days += `<button class="day ${cls}" data-d="${iso}">${d.getDate()}</button>`;
+const WEEKDAY_LABELS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+
+function showDatePicker(anchor, selectedIsoDate, onPick) {
+  const shownMonth = selectedIsoDate ? parseIsoDate(selectedIsoDate) : new Date();
+  shownMonth.setDate(1);
+  const container = document.createElement('div');
+  container.className = 'calendar';
+  const today = todayIsoDate();
+  const isoDateInDays = (days) => { const date = new Date(); date.setDate(date.getDate() + days); return toIsoDate(date); };
+  const draw = (monthStep = 0) => {
+    const firstCell = new Date(shownMonth); firstCell.setDate(1 - firstCell.getDay());
+    let cellsHtml = '';
+    for (let cellIndex = 0; cellIndex < CALENDAR_CELLS; cellIndex++) {
+      const date = new Date(firstCell); date.setDate(firstCell.getDate() + cellIndex);
+      const isoDate = toIsoDate(date);
+      const cellClasses = [
+        date.getMonth() !== shownMonth.getMonth() && 'outside-month',
+        isoDate === today && 'is-today',
+        isoDate === selectedIsoDate && 'selected',
+      ].filter(Boolean).join(' ');
+      cellsHtml += `<button class="picker-cell ${cellClasses}" data-date="${isoDate}">${date.getDate()}</button>`;
     }
-    wrap.innerHTML = `
-      <div class="cal-quick">
-        <button data-d="${shift(0)}">Today</button><button data-d="${shift(1)}">Tomorrow</button><button data-d="${shift(DAYS_PER_WEEK)}">Next week</button>
+    const slideClass = monthStep < 0 ? 'from-left' : monthStep > 0 ? 'from-right' : '';
+    container.innerHTML = `
+      <div class="quick-picks">
+        <button data-date="${isoDateInDays(0)}">Today</button><button data-date="${isoDateInDays(1)}">Tomorrow</button><button data-date="${isoDateInDays(DAYS_PER_WEEK)}">Next week</button>
       </div>
-      <div class="cal-head">
-        <span>${view.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</span>
-        <div><button class="nav" data-nav="-1">‹</button><button class="nav" data-nav="1">›</button></div>
+      <div class="calendar-header">
+        <span>${shownMonth.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</span>
+        <div><button class="month-nav" data-month-step="-1">‹</button><button class="month-nav" data-month-step="1">›</button></div>
       </div>
-      <div class="cal-grid ${dir < 0 ? 'from-left' : dir > 0 ? 'from-right' : ''}">
-        ${['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map((w) => `<span class="wd">${w}</span>`).join('')}${days}
+      <div class="calendar-grid ${slideClass}">
+        ${WEEKDAY_LABELS.map((weekday) => `<span class="weekday">${weekday}</span>`).join('')}${cellsHtml}
       </div>
-      <div class="pick-foot"><button class="clear">Clear</button></div>`;
-    wrap.querySelectorAll('[data-d]').forEach((b) => b.onclick = () => { closeMenu(); onPick(b.dataset.d); });
-    wrap.querySelectorAll('[data-nav]').forEach((b) => b.onclick = () => { const n = +b.dataset.nav; view.setMonth(view.getMonth() + n); draw(n); });
-    wrap.querySelector('.clear').onclick = () => { closeMenu(); onPick(''); };
+      <div class="picker-footer"><button class="clear-button">Clear</button></div>`;
+    container.querySelectorAll('[data-date]').forEach((button) => button.onclick = () => { closeMenu(); onPick(button.dataset.date); });
+    container.querySelectorAll('[data-month-step]').forEach((button) => button.onclick = () => {
+      const step = +button.dataset.monthStep;
+      shownMonth.setMonth(shownMonth.getMonth() + step);
+      draw(step);
+    });
+    container.querySelector('.clear-button').onclick = () => { closeMenu(); onPick(''); };
   };
   draw();
-  showMenu(anchor, [{ custom: () => wrap }]);
+  showMenu(anchor, [{ custom: () => container }]);
 }
 
 const PICKER_MINUTES = [0, 15, 30, 45];
 const PICKER_HOURS_12 = [...Array(HOURS_PER_HALF_DAY).keys()].map((hour) => hour || HOURS_PER_HALF_DAY);
 const PICKER_HOURS_24 = [...Array(HOURS_PER_DAY).keys()];
 
-function readTypedTime(digits) {
+function parseTypedTime(digits) {
   const readings = {
     1: [[digits, '0']],
     2: [[digits, '0'], [digits[0], digits[1] + '0']],
     3: [[digits.slice(0, 2), digits[2] + '0'], [digits[0], digits.slice(1)]],
     4: [[digits.slice(0, 2), digits.slice(2)]],
   }[digits.length] ?? [];
-  return readings.map(([h, m]) => ({ hour: +h, minute: +m })).find(({ hour, minute }) => hour < HOURS_PER_DAY && minute < MINUTES_PER_HOUR) ?? null;
+  return readings
+    .map(([hourText, minuteText]) => ({ hour: +hourText, minute: +minuteText }))
+    .find(({ hour, minute }) => hour < HOURS_PER_DAY && minute < MINUTES_PER_HOUR) ?? null;
 }
 
-function timePicker(anchor, value, onPick) {
-  const twelveHour = !S.use24HourTime;
-  let picked = value;
-  let pm = (value ? parseHHMM(value).hour : new Date().getHours()) >= HOURS_PER_HALF_DAY;
+function showTimePicker(anchor, selectedTime, onPick) {
+  const twelveHour = !state.use24HourTime;
+  let pickedTime = selectedTime;
+  let isPm = (selectedTime ? parseHHMM(selectedTime).hour : new Date().getHours()) >= HOURS_PER_HALF_DAY;
   let acceptedDigits = '';
-  const wrap = document.createElement('div');
-  wrap.className = 'tp';
-  wrap.innerHTML = `
-    <input class="tp-field" inputmode="numeric" maxlength="4" placeholder="Type a time">
-    ${twelveHour ? '<div class="cal-quick tp-meridiem"><button data-pm="0">AM</button><button data-pm="1">PM</button></div>' : ''}
-    <div class="tp-hours ${twelveHour ? 'twelve' : ''}">${(twelveHour ? PICKER_HOURS_12 : PICKER_HOURS_24).map((h) => `<button class="day" data-h="${h}">${twelveHour ? h : padTimePart(h)}</button>`).join('')}</div>
-    <div class="tp-minutes">${PICKER_MINUTES.map((m) => `<button class="day" data-m="${m}">:${padTimePart(m)}</button>`).join('')}</div>
-    <div class="pick-foot"><button class="clear">Clear</button></div>`;
-  const field = wrap.querySelector('.tp-field');
+  const container = document.createElement('div');
+  container.className = 'time-picker';
+  const pickerHours = twelveHour ? PICKER_HOURS_12 : PICKER_HOURS_24;
+  container.innerHTML = `
+    <input class="time-field" inputmode="numeric" maxlength="4" placeholder="Type a time">
+    ${twelveHour ? '<div class="quick-picks meridiem-picks"><button data-meridiem="am">AM</button><button data-meridiem="pm">PM</button></div>' : ''}
+    <div class="hour-grid ${twelveHour ? 'twelve-hour' : ''}">${pickerHours.map((hour) => `<button class="picker-cell" data-hour="${hour}">${twelveHour ? hour : padTimePart(hour)}</button>`).join('')}</div>
+    <div class="minute-grid">${PICKER_MINUTES.map((minute) => `<button class="picker-cell" data-minute="${minute}">:${padTimePart(minute)}</button>`).join('')}</div>
+    <div class="picker-footer"><button class="clear-button">Clear</button></div>`;
+  const field = container.querySelector('.time-field');
 
-  const hourOfCell = (cellHour) => (twelveHour ? (cellHour % HOURS_PER_HALF_DAY) + (pm ? HOURS_PER_HALF_DAY : 0) : cellHour);
+  const hourOfCell = (cellHour) => (twelveHour ? (cellHour % HOURS_PER_HALF_DAY) + (isPm ? HOURS_PER_HALF_DAY : 0) : cellHour);
   const isTwelveHourReading = (hour) => twelveHour && hour >= 1 && hour <= HOURS_PER_HALF_DAY;
   const typedTime = () => {
-    const t = readTypedTime(field.value);
-    if (!t) return null;
-    return { hour: isTwelveHourReading(t.hour) ? hourOfCell(t.hour) : t.hour, minute: t.minute };
+    const reading = parseTypedTime(field.value);
+    if (!reading) return null;
+    return { hour: isTwelveHourReading(reading.hour) ? hourOfCell(reading.hour) : reading.hour, minute: reading.minute };
   };
-  const shownTime = () => typedTime() ?? (picked ? parseHHMM(picked) : null);
-  const pick = (t) => { closeMenu(); onPick(toHHMM(t.hour, t.minute)); };
+  const shownTime = () => typedTime() ?? (pickedTime ? parseHHMM(pickedTime) : null);
+  const pickAndClose = (time) => { closeMenu(); onPick(formatHHMM(time.hour, time.minute)); };
 
   const paint = () => {
     const shown = shownTime();
-    wrap.querySelectorAll('[data-pm]').forEach((b) => b.classList.toggle('on', (b.dataset.pm === '1') === pm));
-    wrap.querySelectorAll('[data-h]').forEach((b) => b.classList.toggle('sel', !!shown && hourOfCell(+b.dataset.h) === shown.hour));
-    wrap.querySelectorAll('[data-m]').forEach((b) => {
-      b.classList.toggle('sel', !!shown && shown.minute === +b.dataset.m);
-      b.disabled = !shown;
+    container.querySelectorAll('[data-meridiem]').forEach((button) => button.classList.toggle('on', (button.dataset.meridiem === 'pm') === isPm));
+    container.querySelectorAll('[data-hour]').forEach((button) => button.classList.toggle('selected', !!shown && hourOfCell(+button.dataset.hour) === shown.hour));
+    container.querySelectorAll('[data-minute]').forEach((button) => {
+      button.classList.toggle('selected', !!shown && shown.minute === +button.dataset.minute);
+      button.disabled = !shown;
     });
   };
 
-  wrap.querySelectorAll('[data-pm]').forEach((b) => b.onclick = () => { pm = b.dataset.pm === '1'; paint(); });
-  wrap.querySelectorAll('[data-h]').forEach((b) => b.onclick = () => {
-    picked = toHHMM(hourOfCell(+b.dataset.h), 0);
+  container.querySelectorAll('[data-meridiem]').forEach((button) => button.onclick = () => { isPm = button.dataset.meridiem === 'pm'; paint(); });
+  container.querySelectorAll('[data-hour]').forEach((button) => button.onclick = () => {
+    pickedTime = formatHHMM(hourOfCell(+button.dataset.hour), 0);
     field.value = acceptedDigits = '';
-    onPick(picked);
+    onPick(pickedTime);
     paint();
   });
-  wrap.querySelectorAll('[data-m]').forEach((b) => b.onclick = () => pick({ hour: shownTime().hour, minute: +b.dataset.m }));
-  wrap.querySelector('.clear').onclick = () => { closeMenu(); onPick(''); };
+  container.querySelectorAll('[data-minute]').forEach((button) => button.onclick = () => pickAndClose({ hour: shownTime().hour, minute: +button.dataset.minute }));
+  container.querySelector('.clear-button').onclick = () => { closeMenu(); onPick(''); };
 
-  field.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      const t = typedTime();
-      if (t) pick(t);
-    } else if (twelveHour && /^[ap]$/i.test(e.key)) {
-      e.preventDefault();
-      pm = e.key.toLowerCase() === 'p';
+  field.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      const time = typedTime();
+      if (time) pickAndClose(time);
+    } else if (twelveHour && /^[ap]$/i.test(event.key)) {
+      event.preventDefault();
+      isPm = event.key.toLowerCase() === 'p';
       paint();
     }
   });
   field.addEventListener('input', () => {
-    const t = readTypedTime(field.value);
-    if (field.value !== '' && !(/^\d+$/.test(field.value) && t)) { field.value = acceptedDigits; return; }
+    const reading = parseTypedTime(field.value);
+    const isValidDigits = /^\d+$/.test(field.value) && reading;
+    if (field.value !== '' && !isValidDigits) { field.value = acceptedDigits; return; }
     acceptedDigits = field.value;
-    if (t && twelveHour && !isTwelveHourReading(t.hour)) pm = t.hour >= HOURS_PER_HALF_DAY;
+    if (reading && twelveHour && !isTwelveHourReading(reading.hour)) isPm = reading.hour >= HOURS_PER_HALF_DAY;
     paint();
   });
 
-  showMenu(anchor, [{ custom: () => wrap }]);
+  showMenu(anchor, [{ custom: () => container }]);
   paint();
   field.focus();
 }
 
-$('#dDateBtn').onclick = (e) => datePicker(e.currentTarget, task(openId).date, setDate);
-$('#dTimeBtn').onclick = (e) => timePicker(e.currentTarget, task(openId).time, setTime);
+select('#detailDateButton').onclick = (event) => showDatePicker(event.currentTarget, getTask(openTaskId).date, setOpenTaskDate);
+select('#detailTimeButton').onclick = (event) => showTimePicker(event.currentTarget, getTask(openTaskId).time, setOpenTaskTime);
 
-$('#dPriority').onclick = (e) => {
-  const t = task(openId);
-  showMenu(e.currentTarget, ['high', 'medium', 'low', 'none'].map((p) => ({
-    icon: `<span class="pdot" style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${PRIORITY[p].color}"></span>`,
-    label: PRIORITY[p].label, checked: t.priority === p,
-    onClick: () => setPriority(t.id, p),
+select('#detailPriority').onclick = (event) => {
+  const task = getTask(openTaskId);
+  showMenu(event.currentTarget, PRIORITY_ORDER.map((priority) => ({
+    icon: priorityDotHtml(priority),
+    label: PRIORITIES[priority].label, checked: task.priority === priority,
+    onClick: () => setTaskPriority(task.id, priority),
   })));
 };
 
-$('#dSubForm').addEventListener('submit', (e) => {
-  e.preventDefault();
-  const input = $('#dSubInput');
-  const v = input.value.trim(); if (!v) return;
-  task(openId).subtasks.push({ id: uid(), text: v, done: false });
+const subtaskListElement = select('#detailSubtasks');
+const getOpenTaskSubtask = (subtaskId) => getTask(openTaskId).subtasks.find((subtask) => subtask.id === subtaskId);
+
+select('#detailSubtaskForm').addEventListener('submit', (event) => {
+  event.preventDefault();
+  const input = select('#detailSubtaskInput');
+  const text = input.value.trim(); if (!text) return;
+  getTask(openTaskId).subtasks.push({ id: createId(), text, done: false });
   input.value = '';
-  persist(); renderSubs(); updateRow(openId);
+  scheduleSave(); renderSubtasks(); rerenderTaskRow(openTaskId);
 });
-$('#dSubs').addEventListener('click', (e) => {
-  const li = e.target.closest('.sub'); if (!li) return;
-  const t = task(openId);
-  const s = t.subtasks.find((x) => x.id === li.dataset.id);
-  if (e.target.closest('.check')) {
-    s.done = !s.done;
-    li.classList.toggle('done', s.done);
-    const chk = li.querySelector('.check');
-    chk.classList.toggle('on', s.done);
-    chk.classList.remove('pop'); void chk.offsetWidth; chk.classList.add('pop');
-    if (s.done) burst(chk);
-    $('#dSubCount').textContent = `${t.subtasks.filter((x) => x.done).length} / ${t.subtasks.length}`;
-    persist(); updateRow(openId);
-  } else if (e.target.closest('.t-del')) {
-    t.subtasks = t.subtasks.filter((x) => x.id !== s.id);
-    persist(); renderSubs(); updateRow(openId);
-  } else if (e.target.closest('.sub-text') && !e.target.isContentEditable) {
-    startSubEdit(li, e.target.closest('.sub-text'), e);
+subtaskListElement.addEventListener('click', (event) => {
+  const row = event.target.closest('.subtask'); if (!row) return;
+  const task = getTask(openTaskId);
+  const subtask = getOpenTaskSubtask(row.dataset.id);
+  if (event.target.closest('.checkbox')) {
+    subtask.done = !subtask.done;
+    row.classList.toggle('done', subtask.done);
+    const checkbox = row.querySelector('.checkbox');
+    checkbox.classList.toggle('on', subtask.done);
+    popCheckbox(checkbox, subtask.done);
+    select('#detailSubtaskCount').textContent = subtaskCountText(task);
+    scheduleSave(); rerenderTaskRow(openTaskId);
+  } else if (event.target.closest('.delete-button')) {
+    task.subtasks = task.subtasks.filter((other) => other.id !== subtask.id);
+    scheduleSave(); renderSubtasks(); rerenderTaskRow(openTaskId);
+  } else if (event.target.closest('.subtask-text') && !event.target.isContentEditable) {
+    startEditingSubtask(row, event.target.closest('.subtask-text'), event);
   }
 });
-function startSubEdit(li, textEl, clickEvent) {
-  li.draggable = false;
-  textEl.contentEditable = 'plaintext-only';
-  textEl.focus();
+function startEditingSubtask(row, textElement, clickEvent) {
+  row.draggable = false;
+  textElement.contentEditable = 'plaintext-only';
+  textElement.focus();
   const caret = document.caretRangeFromPoint(clickEvent.clientX, clickEvent.clientY);
   getSelection().removeAllRanges();
   getSelection().addRange(caret);
 }
-$('#dSubs').addEventListener('focusout', (e) => {
-  if (!e.target.classList.contains('sub-text')) return;
-  e.target.removeAttribute('contenteditable');
-  e.target.closest('.sub').draggable = true;
+subtaskListElement.addEventListener('focusout', (event) => {
+  if (!event.target.classList.contains('subtask-text')) return;
+  event.target.removeAttribute('contenteditable');
+  event.target.closest('.subtask').draggable = true;
 });
-$('#dSubs').addEventListener('input', (e) => {
-  const li = e.target.closest('.sub'); if (!li) return;
-  const s = task(openId).subtasks.find((x) => x.id === li.dataset.id);
-  s.text = e.target.textContent;
-  persist();
+subtaskListElement.addEventListener('input', (event) => {
+  const row = event.target.closest('.subtask'); if (!row) return;
+  getOpenTaskSubtask(row.dataset.id).text = event.target.textContent;
+  scheduleSave();
 });
-$('#dSubs').addEventListener('keydown', (e) => {
-  if (e.key === 'Enter' && e.target.classList.contains('sub-text')) { e.preventDefault(); e.target.blur(); }
+subtaskListElement.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter' && event.target.classList.contains('subtask-text')) { event.preventDefault(); event.target.blur(); }
 });
 
-let dragSubId = null;
-const subsList = $('#dSubs');
-const subIndex = (id) => task(openId).subtasks.findIndex((s) => s.id === id);
-const clearSubRowMarks = () => subsList.querySelectorAll('.drop-above, .drop-below').forEach((el) => el.classList.remove('drop-above', 'drop-below'));
-function endSubDrag() {
-  dragSubId = null;
-  clearSubRowMarks();
-  subsList.querySelectorAll('.sub.dragging').forEach((el) => el.classList.remove('dragging'));
+let draggedSubtaskId = null;
+const subtaskIndex = (subtaskId) => getTask(openTaskId).subtasks.findIndex((subtask) => subtask.id === subtaskId);
+function endSubtaskDrag() {
+  draggedSubtaskId = null;
+  clearRowDropMarks(subtaskListElement);
+  subtaskListElement.querySelectorAll('.subtask.dragging').forEach((row) => row.classList.remove('dragging'));
 }
-function reorderSub(draggedId, targetId) {
-  const subs = task(openId).subtasks;
-  const goesAfter = subIndex(draggedId) < subIndex(targetId);
-  const [dragged] = subs.splice(subIndex(draggedId), 1);
-  subs.splice(subIndex(targetId) + (goesAfter ? 1 : 0), 0, dragged);
-  persist();
-  renderSubs();
+function reorderSubtask(draggedId, targetId) {
+  const subtasks = getTask(openTaskId).subtasks;
+  const goesAfter = subtaskIndex(draggedId) < subtaskIndex(targetId);
+  const [dragged] = subtasks.splice(subtaskIndex(draggedId), 1);
+  subtasks.splice(subtaskIndex(targetId) + (goesAfter ? 1 : 0), 0, dragged);
+  scheduleSave();
+  renderSubtasks();
 }
 
-subsList.addEventListener('dragstart', (e) => {
-  const li = e.target.closest('.sub'); if (!li) return;
-  dragSubId = li.dataset.id;
-  e.dataTransfer.effectAllowed = 'move';
-  e.dataTransfer.setData('text/plain', dragSubId);
-  li.addEventListener('dragend', endSubDrag, { once: true });
-  requestAnimationFrame(() => li.classList.add('dragging'));
+subtaskListElement.addEventListener('dragstart', (event) => {
+  const row = event.target.closest('.subtask'); if (!row) return;
+  draggedSubtaskId = row.dataset.id;
+  event.dataTransfer.effectAllowed = 'move';
+  event.dataTransfer.setData('text/plain', draggedSubtaskId);
+  row.addEventListener('dragend', endSubtaskDrag, { once: true });
+  requestAnimationFrame(() => row.classList.add('dragging'));
 });
-subsList.addEventListener('dragover', (e) => {
-  if (!dragSubId) return;
-  clearSubRowMarks();
-  const li = e.target.closest('.sub'); if (!li || li.dataset.id === dragSubId) return;
-  e.preventDefault();
-  li.classList.add(subIndex(dragSubId) < subIndex(li.dataset.id) ? 'drop-below' : 'drop-above');
+subtaskListElement.addEventListener('dragover', (event) => {
+  if (!draggedSubtaskId) return;
+  clearRowDropMarks(subtaskListElement);
+  const row = event.target.closest('.subtask'); if (!row || row.dataset.id === draggedSubtaskId) return;
+  event.preventDefault();
+  row.classList.add(subtaskIndex(draggedSubtaskId) < subtaskIndex(row.dataset.id) ? 'drop-below' : 'drop-above');
 });
-subsList.addEventListener('drop', (e) => {
-  if (!dragSubId) return;
-  e.preventDefault();
-  const draggedId = dragSubId;
-  const targetId = e.target.closest('.sub').dataset.id;
-  endSubDrag();
-  reorderSub(draggedId, targetId);
+subtaskListElement.addEventListener('drop', (event) => {
+  if (!draggedSubtaskId) return;
+  event.preventDefault();
+  const draggedId = draggedSubtaskId;
+  const targetId = event.target.closest('.subtask').dataset.id;
+  endSubtaskDrag();
+  reorderSubtask(draggedId, targetId);
 });
 
-$('#dClose').onclick = closeDetail;
-$('#dMore').onclick = (e) => taskMenu(openId, e.currentTarget, { offerOpenDetails: false });
+select('#detailCloseButton').onclick = closeDetail;
+select('#detailMoreButton').onclick = (event) => showTaskMenu(openTaskId, event.currentTarget, { offerOpenDetails: false });
 
-function closeMenu() { $('#menuLayer').innerHTML = ''; }
+function closeMenu() { select('#menuLayer').innerHTML = ''; }
+
+function createMenuButton(item) {
+  const button = document.createElement('button');
+  button.className = 'menu-item' + (item.danger ? ' danger' : '');
+  button.innerHTML = `<span class="menu-item-icon">${item.icon || ''}</span><span>${escapeHtml(item.label)}</span>${item.checked ? '<span class="checkmark">✓</span>' : ''}`;
+  if (item.disabled) { button.disabled = true; button.style.opacity = DISABLED_MENU_ITEM_OPACITY; button.style.cursor = 'default'; }
+  button.onclick = () => { closeMenu(); item.onClick?.(); };
+  return button;
+}
 
 function showMenu(anchor, items) {
   closeMenu();
-  const m = document.createElement('div');
-  m.className = 'menu';
-  for (const it of items) {
-    if (it.sep) { m.insertAdjacentHTML('beforeend', '<div class="menu-sep"></div>'); continue; }
-    if (it.header) { m.insertAdjacentHTML('beforeend', `<div class="menu-label">${esc(it.label)}</div>`); continue; }
-    if (it.custom) { m.appendChild(it.custom()); continue; }
-    const b = document.createElement('button');
-    b.className = 'menu-item' + (it.danger ? ' danger' : '');
-    b.innerHTML = `<span class="mi-icon">${it.icon || ''}</span><span>${esc(it.label)}</span>${it.checked ? '<span class="tick">✓</span>' : ''}`;
-    if (it.disabled) { b.disabled = true; b.style.opacity = DISABLED_MENU_ITEM_OPACITY; b.style.cursor = 'default'; }
-    b.onclick = () => { closeMenu(); it.onClick?.(); };
-    m.appendChild(b);
+  const menu = document.createElement('div');
+  menu.className = 'menu';
+  for (const item of items) {
+    if (item.separator) menu.insertAdjacentHTML('beforeend', '<div class="menu-separator"></div>');
+    else if (item.header) menu.insertAdjacentHTML('beforeend', `<div class="menu-label">${escapeHtml(item.label)}</div>`);
+    else if (item.custom) menu.appendChild(item.custom());
+    else menu.appendChild(createMenuButton(item));
   }
-  $('#menuLayer').appendChild(m);
-  const r = anchor.getBoundingClientRect ? anchor.getBoundingClientRect() : { left: anchor.x, bottom: anchor.y, right: anchor.x, top: anchor.y };
-  let x = r.left, y = r.bottom + MENU_ANCHOR_GAP_PX;
-  const mw = m.offsetWidth, mh = m.offsetHeight;
-  if (x + mw > innerWidth - MENU_VIEWPORT_MARGIN_PX) x = Math.max(MENU_VIEWPORT_MARGIN_PX, (r.right ?? r.left) - mw);
-  if (y + mh > innerHeight - MENU_VIEWPORT_MARGIN_PX) y = Math.max(MENU_VIEWPORT_MARGIN_PX, r.top - mh - MENU_ANCHOR_GAP_PX);
-  m.style.left = x + 'px'; m.style.top = y + 'px';
+  select('#menuLayer').appendChild(menu);
+  const anchorRect = anchor.getBoundingClientRect ? anchor.getBoundingClientRect() : { left: anchor.x, bottom: anchor.y, right: anchor.x, top: anchor.y };
+  let x = anchorRect.left, y = anchorRect.bottom + MENU_ANCHOR_GAP_PX;
+  const menuWidth = menu.offsetWidth, menuHeight = menu.offsetHeight;
+  if (x + menuWidth > innerWidth - MENU_VIEWPORT_MARGIN_PX) x = Math.max(MENU_VIEWPORT_MARGIN_PX, (anchorRect.right ?? anchorRect.left) - menuWidth);
+  if (y + menuHeight > innerHeight - MENU_VIEWPORT_MARGIN_PX) y = Math.max(MENU_VIEWPORT_MARGIN_PX, anchorRect.top - menuHeight - MENU_ANCHOR_GAP_PX);
+  menu.style.left = x + 'px'; menu.style.top = y + 'px';
 }
-document.addEventListener('mousedown', (e) => { if (!e.target.closest('.menu')) closeMenu(); });
+document.addEventListener('mousedown', (event) => { if (!event.target.closest('.menu')) closeMenu(); });
 
 let toastTimer;
-function toast(msg, undo) {
-  const el = $('#toast');
-  el.innerHTML = `<span>${esc(msg)}</span>${undo ? '<button>Undo</button>' : ''}`;
-  if (undo) el.querySelector('button').onclick = () => { undo(); el.classList.remove('show'); };
-  el.classList.add('show');
+function showToast(message, undo) {
+  const toast = select('#toast');
+  toast.innerHTML = `<span>${escapeHtml(message)}</span>${undo ? '<button>Undo</button>' : ''}`;
+  if (undo) toast.querySelector('button').onclick = () => { undo(); toast.classList.remove('show'); };
+  toast.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('show'), TOAST_DURATION_MS);
+  toastTimer = setTimeout(() => toast.classList.remove('show'), TOAST_DURATION_MS);
 }
 
-async function setPinUI(on) { $('#btnPin').classList.toggle('on', on); $('#btnPin').title = on ? 'Unpin (stop keeping on top)' : 'Keep on top'; }
-$('#btnPin').onclick = async () => { const on = await api.togglePin(); setPinUI(on); toast(on ? '📌 Pinned — stays above other apps' : 'Unpinned — other apps can cover it'); };
-api.onPinChanged(setPinUI);
-$('#btnClose').onclick = () => api.hide();
+function renderPinButton(pinned) {
+  select('#pinButton').classList.toggle('on', pinned);
+  select('#pinButton').title = pinned ? 'Unpin (stop keeping on top)' : 'Keep on top';
+}
+select('#pinButton').onclick = async () => {
+  const pinned = await api.togglePin();
+  renderPinButton(pinned);
+  showToast(pinned ? '📌 Pinned — stays above other apps' : 'Unpinned — other apps can cover it');
+};
+api.onPinChanged(renderPinButton);
+select('#hideButton').onclick = () => api.hide();
 
-let mini = false;
-$('#btnMini').onclick = async () => {
-  if (!mini) await closeDetail();
-  mini = !mini;
-  if (mini) { document.body.classList.add('mini'); await api.setMini(true); }
+const ICON_EXPAND = '<svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const ICON_COLLAPSE = '<svg viewBox="0 0 24 24"><path d="M5 12h14" stroke-width="2" stroke-linecap="round"/></svg>';
+let isMini = false;
+select('#miniButton').onclick = async () => {
+  if (!isMini) await closeDetail();
+  isMini = !isMini;
+  if (isMini) { document.body.classList.add('mini'); await api.setMini(true); }
   else { await api.setMini(false); document.body.classList.remove('mini'); }
-  $('#btnMini').title = mini ? 'Expand' : 'Collapse';
-  $('#btnMini').innerHTML = mini
-    ? '<svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
-    : '<svg viewBox="0 0 24 24"><path d="M5 12h14" stroke-width="2" stroke-linecap="round"/></svg>';
+  select('#miniButton').title = isMini ? 'Expand' : 'Collapse';
+  select('#miniButton').innerHTML = isMini ? ICON_EXPAND : ICON_COLLAPSE;
 };
 const MIN_VISIBLE_TASKS = 3;
-const TASK_ROW_H = 46;
-const plantSpace = (() => { const pc = $('#plantCard'); return pc.offsetHeight + parseFloat(getComputedStyle(pc).marginTop); })();
+const TASK_ROW_HEIGHT = 46;
+const sceneCardSpace = (() => { const sceneCard = select('#sceneCard'); return sceneCard.offsetHeight + parseFloat(getComputedStyle(sceneCard).marginTop); })();
 const emptyListHeight = (() => {
-  const ul = $('#tasks');
-  ul.innerHTML = EMPTY_LIST_HTML;
-  const cs = getComputedStyle(ul);
-  const h = ul.firstElementChild.offsetHeight + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
-  ul.innerHTML = '';
-  return h;
+  const list = select('#taskList');
+  list.innerHTML = EMPTY_LIST_HTML;
+  const listStyle = getComputedStyle(list);
+  const height = list.firstElementChild.offsetHeight + parseFloat(listStyle.paddingTop) + parseFloat(listStyle.paddingBottom);
+  list.innerHTML = '';
+  return height;
 })();
-const minTasksSpace = Math.max(MIN_VISIBLE_TASKS * TASK_ROW_H, emptyListHeight);
-const minHeightWithDailyProgress = Math.ceil(window.innerHeight - $('#tasks').offsetHeight - plantSpace + minTasksSpace);
-const dailyProgressHeight = $('.today').offsetHeight + parseFloat(getComputedStyle($('#tasks')).marginTop);
+const minTaskListSpace = Math.max(MIN_VISIBLE_TASKS * TASK_ROW_HEIGHT, emptyListHeight);
+const minHeightWithDailyProgress = Math.ceil(window.innerHeight - select('#taskList').offsetHeight - sceneCardSpace + minTaskListSpace);
+const dailyProgressHeight = select('#dailyProgress').offsetHeight + parseFloat(getComputedStyle(select('#taskList')).marginTop);
 api.setMinHeight(minHeightWithDailyProgress);
 
-function fitPlantCard() {
-  const pc = $('#plantCard');
-  const spaceWithoutPlant = $('#tasks').offsetHeight + (pc.classList.contains('no-room') ? 0 : plantSpace);
-  pc.classList.toggle('no-room', spaceWithoutPlant - plantSpace < minTasksSpace);
+function fitSceneCard() {
+  const sceneCard = select('#sceneCard');
+  const listSpaceWithoutScene = select('#taskList').offsetHeight + (sceneCard.classList.contains('no-room') ? 0 : sceneCardSpace);
+  sceneCard.classList.toggle('no-room', listSpaceWithoutScene - sceneCardSpace < minTaskListSpace);
 }
-fitPlantCard();
-window.addEventListener('resize', fitPlantCard);
+fitSceneCard();
+window.addEventListener('resize', fitSceneCard);
 
 function renderDailyProgress() {
-  $('.today').hidden = !S.showDailyProgress;
-  api.setMinHeight(minHeightWithDailyProgress - (S.showDailyProgress ? 0 : dailyProgressHeight));
-  fitPlantCard();
+  select('#dailyProgress').hidden = !state.showDailyProgress;
+  api.setMinHeight(minHeightWithDailyProgress - (state.showDailyProgress ? 0 : dailyProgressHeight));
+  fitSceneCard();
 }
 
 function toggleDailyProgress() {
-  S.showDailyProgress = !S.showDailyProgress;
-  persist();
+  state.showDailyProgress = !state.showDailyProgress;
+  scheduleSave();
   renderDailyProgress();
 }
 
 const THEMES = [{ name: 'light', icon: '☀️' }, { name: 'dark', icon: '🌙' }];
-const systemDarkTheme = matchMedia('(prefers-color-scheme: dark)');
-const currentTheme = () => S?.theme ?? (systemDarkTheme.matches ? 'dark' : 'light');
-function applyTheme() { document.documentElement.dataset.theme = currentTheme(); }
-systemDarkTheme.addEventListener('change', applyTheme);
+const systemDarkThemeQuery = matchMedia('(prefers-color-scheme: dark)');
+const getCurrentTheme = () => state?.theme ?? (systemDarkThemeQuery.matches ? 'dark' : 'light');
+function applyTheme() { document.documentElement.dataset.theme = getCurrentTheme(); }
+systemDarkThemeQuery.addEventListener('change', applyTheme);
 applyTheme();
 
 function setTheme(theme) {
-  S.theme = theme;
-  persist();
+  state.theme = theme;
+  scheduleSave();
   applyTheme();
 }
 
-function themeMenuRow() {
+function createThemeMenuRow() {
   const row = document.createElement('div');
   row.className = 'menu-item theme-row';
-  row.innerHTML = `<span class="mi-icon">🎨</span><span>Theme</span>
-    <span class="theme-switch">${THEMES.map((t) => `<button data-pick="${t.name}">${t.icon}</button>`).join('')}</span>`;
-  const paint = () => row.querySelectorAll('[data-pick]').forEach((b) => b.classList.toggle('on', b.dataset.pick === currentTheme()));
-  row.querySelectorAll('[data-pick]').forEach((b) => b.onclick = () => { setTheme(b.dataset.pick); paint(); });
+  row.innerHTML = `<span class="menu-item-icon">🎨</span><span>Theme</span>
+    <span class="theme-switch">${THEMES.map((theme) => `<button data-theme-option="${theme.name}">${theme.icon}</button>`).join('')}</span>`;
+  const paint = () => row.querySelectorAll('[data-theme-option]').forEach((button) => button.classList.toggle('on', button.dataset.themeOption === getCurrentTheme()));
+  row.querySelectorAll('[data-theme-option]').forEach((button) => button.onclick = () => { setTheme(button.dataset.themeOption); paint(); });
   paint();
   return row;
 }
 
 function toggle24HourTime() {
-  S.use24HourTime = !S.use24HourTime;
-  persist();
-  renderList();
-  if (openId) { renderDateTime(); renderCreated(); }
+  state.use24HourTime = !state.use24HourTime;
+  scheduleSave();
+  renderTaskList();
+  if (openTaskId) { renderDateTime(); renderCreated(); }
 }
 
-$('#resizeEdge').addEventListener('pointerdown', (e) => {
-  e.currentTarget.setPointerCapture(e.pointerId);
-  e.currentTarget.classList.add('dragging');
-  api.resizeStart();
+select('#resizeEdge').addEventListener('pointerdown', (event) => {
+  event.currentTarget.setPointerCapture(event.pointerId);
+  event.currentTarget.classList.add('dragging');
+  api.startResize();
 });
-$('#resizeEdge').addEventListener('lostpointercapture', (e) => {
-  e.currentTarget.classList.remove('dragging');
-  api.resizeEnd();
+select('#resizeEdge').addEventListener('lostpointercapture', (event) => {
+  event.currentTarget.classList.remove('dragging');
+  api.endResize();
 });
 
-$('.header').addEventListener('dblclick', (e) => { if (!e.target.closest('button')) $('#btnMini').click(); });
+select('#header').addEventListener('dblclick', (event) => { if (!event.target.closest('button')) select('#miniButton').click(); });
 
-$('#btnMenu').onclick = async (e) => {
-  const button = e.currentTarget;
-  const auto = await api.getAutoStart();
+const focusAddTaskInput = () => select('#addTaskInput').focus();
+
+select('#menuButton').onclick = async (event) => {
+  const button = event.currentTarget;
+  const autoStartEnabled = await api.getAutoStart();
+  const toggleAutoStart = async () => {
+    const enabled = await api.setAutoStart(!autoStartEnabled);
+    showToast(enabled ? 'tasky will open when you start your laptop' : 'Won’t open at startup');
+  };
   showMenu(button, [
-    { icon: '🚀', label: 'Start with Windows', checked: auto, onClick: async () => { const v = await api.setAutoStart(!auto); toast(v ? 'tasky will open when you start your laptop' : 'Won’t open at startup'); } },
-    ...(S ? [{ icon: '☀️', label: 'Show daily progress', checked: S.showDailyProgress, onClick: toggleDailyProgress }] : []),
-    ...(S ? [{ icon: '🕔', label: '24-hour time', checked: S.use24HourTime, onClick: toggle24HourTime }] : []),
-    ...(S ? [{ custom: themeMenuRow }] : []),
-    { sep: true },
+    { icon: '🚀', label: 'Start with Windows', checked: autoStartEnabled, onClick: toggleAutoStart },
+    ...(state ? [{ icon: '☀️', label: 'Show daily progress', checked: state.showDailyProgress, onClick: toggleDailyProgress }] : []),
+    ...(state ? [{ icon: '🕔', label: '24-hour time', checked: state.use24HourTime, onClick: toggle24HourTime }] : []),
+    ...(state ? [{ custom: createThemeMenuRow }] : []),
+    { separator: true },
     { icon: '🧹', label: 'Clear completed in this list', onClick: clearCompleted },
     { icon: '🗂️', label: 'Change tasks folder…', onClick: changeTasksFolder },
-    { icon: '📁', label: 'Open data & backups folder', onClick: () => api.openData() },
-    { sep: true },
+    { icon: '📁', label: 'Open data & backups folder', onClick: () => api.openDataFolder() },
+    { separator: true },
     { label: 'Quick add tips', header: true },
-    { icon: '⏰', label: '“Gym 6pm” sets a time', onClick: () => $('#addInput').focus() },
-    { icon: '🚩', label: '“Pay rent !high” sets priority', onClick: () => $('#addInput').focus() },
-    { sep: true },
+    { icon: '⏰', label: '“Gym 6pm” sets a time', onClick: focusAddTaskInput },
+    { icon: '🚩', label: '“Pay rent !high” sets priority', onClick: focusAddTaskInput },
+    { separator: true },
     { icon: '👋', label: 'Quit tasky', danger: true, onClick: () => api.quit() },
   ]);
 };
 
 async function changeTasksFolder() {
-  flushSave();
-  const res = await api.changeDataFolder();
-  if (res.status === 'canceled' || res.status === 'error') return;
-  const folderName = res.dir.split(/[\\/]/).filter(Boolean).pop();
-  if (res.status === 'loaded') {
-    if (openId) await closeDetail();
-    startWith(res.data);
-    toast(`📁 Loaded tasks from “${folderName}”`);
+  saveNow();
+  const result = await api.changeDataFolder();
+  if (result.status === 'canceled' || result.status === 'error') return;
+  const folderName = result.dir.split(/[\\/]/).filter(Boolean).pop();
+  if (result.status === 'loaded') {
+    if (openTaskId) await closeDetail();
+    startWithData(result.data);
+    showToast(`📁 Loaded tasks from “${folderName}”`);
   } else {
-    toast(`📁 Tasks are now saved in “${folderName}”`);
+    showToast(`📁 Tasks are now saved in “${folderName}”`);
   }
 }
 api.onChangeFolderRequested(changeTasksFolder);
 
 function clearCompleted() {
-  const removed = S.tasks.filter((t) => t.catId === S.activeCat && t.done);
-  if (!removed.length) return toast('Nothing to clear ✨');
-  const before = S.tasks.slice();
-  S.tasks = S.tasks.filter((t) => !(t.catId === S.activeCat && t.done));
-  if (openId && !task(openId)) closeDetail();
-  persist(); renderList(); renderStats();
-  toast(`Cleared ${removed.length} completed`, () => { S.tasks = before; persist(); renderList(); renderStats(); });
+  const isCompletedInCurrentCategory = (task) => task.categoryId === state.activeCategoryId && task.done;
+  const removedTasks = state.tasks.filter(isCompletedInCurrentCategory);
+  if (!removedTasks.length) return showToast('Nothing to clear ✨');
+  const tasksBefore = state.tasks.slice();
+  state.tasks = state.tasks.filter((task) => !isCompletedInCurrentCategory(task));
+  if (openTaskId && !getTask(openTaskId)) closeDetail();
+  scheduleSave(); renderTaskList(); renderStats();
+  showToast(`Cleared ${removedTasks.length} completed`, () => { state.tasks = tasksBefore; scheduleSave(); renderTaskList(); renderStats(); });
 }
 
-document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') {
-    if ($('#menuLayer').children.length) return closeMenu();
-    if (openId) return closeDetail();
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') {
+    if (select('#menuLayer').children.length) return closeMenu();
+    if (openTaskId) return closeDetail();
   }
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'n') { e.preventDefault(); $('#addInput').focus(); }
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'n') { event.preventDefault(); focusAddTaskInput(); }
 });
 
 function adoptData(data) {
-  S = data;
-  if (!cat(S.activeCat)) S.activeCat = S.categories[0].id;
-  S.showDailyProgress ??= true;
-  S.use24HourTime ??= systemUses24HourTime();
-  for (const t of S.tasks) {
-    if (!STATUS[t.status]) t.status = t.done ? 'done' : 'todo';
-    t.done = t.status === 'done';
+  state = data;
+  if (!getCategory(state.activeCategoryId)) state.activeCategoryId = state.categories[0].id;
+  state.showDailyProgress ??= true;
+  state.use24HourTime ??= systemUses24HourTime();
+  for (const task of state.tasks) {
+    if (!STATUSES[task.status]) task.status = task.done ? 'done' : 'todo';
+    task.done = task.status === 'done';
   }
 }
 
@@ -1359,66 +1460,67 @@ function renderAll() {
   applyTheme();
   renderGreeting();
   renderDailyProgress();
-  renderFooter();
+  renderScene();
   renderTabs();
-  renderList();
+  renderTaskList();
   renderStats();
 }
 
-let started = false;
-function startWith(data) {
+let hasStarted = false;
+function startWithData(data) {
   clearInterval(folderWaitTimer);
   adoptData(data);
-  canSave = true;
-  if (!started) {
-    started = true;
-    $('.brand').insertAdjacentHTML('beforeend', '<span class="mini-count" id="miniCount"></span>');
-    setInterval(() => { renderGreeting(); renderFooter(); }, CLOCK_REFRESH_MS);
+  savingEnabled = true;
+  if (!hasStarted) {
+    hasStarted = true;
+    select('#brand').insertAdjacentHTML('beforeend', '<span class="mini-count" id="miniCount"></span>');
+    setInterval(() => { renderGreeting(); renderScene(); }, CLOCK_REFRESH_MS);
   }
-  persist();
+  scheduleSave();
   renderAll();
 }
 
 function showLoadError() {
-  $('#tasks').innerHTML = `<li class="empty"><span class="big">🫣</span>Couldn't open your tasks.<br/>They're safe — restart tasky to try again.</li>`;
+  select('#taskList').innerHTML = `<li class="empty"><span class="empty-icon">🫣</span>Couldn't open your tasks.<br/>They're safe — restart tasky to try again.</li>`;
 }
 
 function showFolderState(html, actions) {
-  $('#tasks').innerHTML = `<li class="empty">${html}<div class="empty-actions">${actions.map((a, i) => `<button data-i="${i}">${a.label}</button>`).join('')}</div></li>`;
-  $('#tasks').querySelectorAll('.empty-actions button').forEach((b) => { b.onclick = actions[b.dataset.i].onClick; });
+  const list = select('#taskList');
+  list.innerHTML = `<li class="empty">${html}<div class="empty-actions">${actions.map((action, actionIndex) => `<button data-action-index="${actionIndex}">${action.label}</button>`).join('')}</div></li>`;
+  list.querySelectorAll('.empty-actions button').forEach((button) => { button.onclick = actions[button.dataset.actionIndex].onClick; });
 }
 
 const FOLDER_WAIT_MS = 120_000;
 const FOLDER_POLL_MS = 2_000;
 let folderWaitTimer = null;
-function waitForFolder(dir) {
-  const changeFolder = { label: 'Change tasks folder…', onClick: changeTasksFolder };
-  showFolderState('<span class="big">⏳</span>Loading your tasks...', [changeFolder]);
+function waitForFolder(folder) {
+  const changeFolderAction = { label: 'Change tasks folder…', onClick: changeTasksFolder };
+  showFolderState('<span class="empty-icon">⏳</span>Loading your tasks...', [changeFolderAction]);
   const deadline = Date.now() + FOLDER_WAIT_MS;
   clearInterval(folderWaitTimer);
   folderWaitTimer = setInterval(async () => {
-    const res = await api.load();
-    if (res.status === 'ok') return startWith(res.data);
-    if (res.status === 'error') { clearInterval(folderWaitTimer); return showLoadError(); }
+    const result = await api.load();
+    if (result.status === 'ok') return startWithData(result.data);
+    if (result.status === 'error') { clearInterval(folderWaitTimer); return showLoadError(); }
     if (Date.now() < deadline) return;
     clearInterval(folderWaitTimer);
-    showFolderState(`<span class="big">🫣</span>Couldn't find your tasks folder<br/>${esc(dir)}`, [
-      { label: 'Try again', onClick: () => waitForFolder(dir) },
-      changeFolder,
+    showFolderState(`<span class="empty-icon">🫣</span>Couldn't find your tasks folder<br/>${escapeHtml(folder)}`, [
+      { label: 'Try again', onClick: () => waitForFolder(folder) },
+      changeFolderAction,
     ]);
   }, FOLDER_POLL_MS);
 }
 
 (async function init() {
   if (!api) return;
-  setPinUI(await api.getPin());
-  let res = { status: 'error' };
-  for (let i = 0; i < LOAD_ATTEMPTS; i++) {
-    res = await api.load().catch(() => ({ status: 'error' }));
-    if (res.status !== 'error') break;
-    await new Promise((r) => setTimeout(r, LOAD_RETRY_BACKOFF_MS * (i + 1)));
+  renderPinButton(await api.isPinned());
+  let result = { status: 'error' };
+  for (let attempt = 0; attempt < LOAD_ATTEMPTS; attempt++) {
+    result = await api.load().catch(() => ({ status: 'error' }));
+    if (result.status !== 'error') break;
+    await wait(LOAD_RETRY_BACKOFF_MS * (attempt + 1));
   }
-  if (res.status === 'error') return showLoadError();
-  if (res.status === 'unavailable') return waitForFolder(res.dir);
-  startWith(res.status === 'ok' ? res.data : seed());
+  if (result.status === 'error') return showLoadError();
+  if (result.status === 'unavailable') return waitForFolder(result.dir);
+  startWithData(result.status === 'ok' ? result.data : createSampleData());
 })();
