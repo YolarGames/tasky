@@ -1,0 +1,9 @@
+.theme-row { cursor: default; }
+.theme-row:hover { background: none; }
+.theme-switch { margin-left: auto; display: flex; gap: 3px; }
+.theme-switch button {
+  width: 30px; height: 24px; border-radius: 7px; display: grid; place-items: center; font-size: 13px;
+  background: var(--background); border: 1px solid var(--border-subtle); transition: background .15s, border-color .15s;
+}
+.theme-switch button:hover { background: var(--hover-background); }
+.theme-switch button.on { background: var(--green-background); border-color: var(--green-border); }
