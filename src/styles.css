@@ -261,42 +261,6 @@ body.side-left .panes { flex-direction: row-reverse; }
 .hint { font-family: var(--body-font); font-size: 11px; color: var(--text-muted); border: 1px solid var(--border); border-radius: 5px; padding: 0 5px; opacity: 0; transition: opacity .2s; }
 .add-task:focus-within .hint { opacity: 1; }
 
-.scene-card {
-  flex: none;
-  display: flex; align-items: center; gap: 12px;
-  margin-top: 10px; padding: 10px 16px;
-  border-radius: 14px;
-  background: linear-gradient(135deg, var(--scene-card-gradient-start), var(--scene-card-gradient-end));
-  position: relative;
-  overflow: hidden;
-}
-.scene-art { width: 54px; height: 54px; flex: none; }
-.scene-art svg { width: 100%; height: 100%; overflow: visible; }
-.scene-card.no-room { display: none; }
-.scene-card { cursor: pointer; transition: background .5s; }
-.scene-card.swap .scene-art, .scene-card.swap .scene-text { animation: sceneIn .6s var(--spring) both; }
-.scene-card.swap .scene-text { animation-delay: .06s; }
-@keyframes sceneIn { from { opacity: 0; transform: translateY(6px) scale(.9); } }
-.scene-card.grow .scene-art svg { animation: grow .9s var(--spring); transform-origin: 50% 90%; }
-@keyframes grow { 0% { transform: scale(.6, .4); } 100% { transform: scale(1); } }
-.scene-art .sway { animation: sway 5s ease-in-out infinite; }
-.scene-art .wiggle { animation: sway 3.2s ease-in-out infinite; }
-@keyframes sway { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
-.scene-art .spin { animation: spin 14s linear infinite; }
-.scene-art .drift { animation: drift 6s ease-in-out infinite; }
-@keyframes drift { 0%, 100% { transform: translateX(-2px); } 50% { transform: translateX(3px); } }
-.scene-art .bob { animation: bob 4s ease-in-out infinite; }
-.scene-art .rise { animation: bob 5s ease-in-out infinite; }
-.scene-art .twinkle { animation: twinkle 2.2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
-@keyframes twinkle { 0%, 100% { opacity: .25; transform: scale(.7); } 50% { opacity: 1; transform: scale(1.1); } }
-.scene-art .steam path { stroke-dasharray: 14; animation: steam 2.4s ease-in-out infinite; }
-@keyframes steam { 0% { stroke-dashoffset: 14; opacity: 0; transform: translateY(4px); } 40% { opacity: 1; } 100% { stroke-dashoffset: -14; opacity: 0; transform: translateY(-4px); } }
-.scene-text { font-family: var(--handwriting-font); font-size: 14px; color: var(--text); line-height: 1.5; transform: rotate(-3deg); }
-.scene-mark { position: absolute; right: 16px; bottom: 10px; color: var(--accent, var(--pink)); font-size: 18px; animation: beat 2.4s ease-in-out infinite; }
-@keyframes beat { 0%, 100% { transform: scale(1); } 10% { transform: scale(1.22); } 20% { transform: scale(1); } 30% { transform: scale(1.14); } 40% { transform: scale(1); } }
-.float-heart { position: absolute; color: var(--accent, var(--pink)); pointer-events: none; animation: floatUp 1.4s var(--ease) forwards; }
-@keyframes floatUp { to { transform: translateY(-50px) scale(1.3); opacity: 0; } }
-
 .emoji-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px; padding: 4px; }
 .emoji-grid button { font-size: 17px; height: 32px; border-radius: 8px; transition: transform .15s var(--spring), background .15s; }
 .emoji-grid button:hover { background: var(--hover-background); transform: scale(1.18); }
