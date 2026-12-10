@@ -1,5 +1,5 @@
-import { state } from './app.js';
 import { api } from './desktop-bridge.js';
+import { state } from './task-store.js';
 import { HOURS_PER_HALF_DAY, ISO_DATE_LENGTH, MS_PER_DAY } from './time-units.js';
 
 const TIME_PART_DIGITS = 2;

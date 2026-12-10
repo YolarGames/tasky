@@ -1,17 +1,15 @@
 import { glideFromOffset, nextFrame, wait } from './animation-timing.js';
-import { formatDateForDisplay, formatHHMM, formatTimeForDisplay, padTimePart, parseHHMM, parseIsoDate, systemUses24HourTime, toIsoDate, todayIsoDate } from './date-time-format.js';
+import { formatDateForDisplay, formatHHMM, formatTimeForDisplay, padTimePart, parseHHMM, parseIsoDate, toIsoDate, todayIsoDate } from './date-time-format.js';
 import { api } from './desktop-bridge.js';
 import { fitTextareaHeight, restartAnimation, select } from './element-helpers.js';
 import { escapeHtml } from './html-escaping.js';
 import { parseQuickAddText } from './quick-add-parser.js';
+import { PRIORITIES, PRIORITY_ORDER, STATUSES, STATUS_ORDER, adoptData, categoryIndex, createId, createSampleData, enableSaving, getCategory, getCurrentCategoryTasks, getTask, priorityOf, saveNow, scheduleSave, state } from './task-store.js';
 import { DAYS_PER_WEEK, HOURS_PER_DAY, HOURS_PER_HALF_DAY, MINUTES_PER_HOUR, MS_PER_DAY, MS_PER_MINUTE } from './time-units.js';
 
-const RANDOM_ID_RADIX = 36;
-const RANDOM_ID_LENGTH = 8;
 const PERCENT = 100;
 const CALENDAR_CELLS = 6 * DAYS_PER_WEEK;
 
-const SAVE_DELAY_MS = 250;
 const CLOCK_REFRESH_MS = 60_000;
 const LOAD_ATTEMPTS = 6;
 const LOAD_RETRY_BACKOFF_MS = 500;
@@ -56,74 +54,12 @@ const GREETINGS = [
 ];
 const SUN_ICON = '☀️';
 
-const createId = () => Math.random().toString(RANDOM_ID_RADIX).slice(2, 2 + RANDOM_ID_LENGTH);
-
 const CATEGORY_ICONS = ['💼', '🏠', '📚', '🏡', '💪', '🎨', '🛒', '✈️', '💡', '🎯', '🌱', '💰', '🧘', '🎮', '🍳', '❤️', '🐾', '📝'];
-const PRIORITIES = {
-  high: { label: 'High', color: 'var(--priority-high)' },
-  medium: { label: 'Medium', color: 'var(--priority-medium)' },
-  low: { label: 'Low', color: 'var(--priority-low)' },
-  none: { label: 'None', color: 'var(--priority-none)' },
-};
-const PRIORITY_ORDER = ['high', 'medium', 'low', 'none'];
 
-export let state = null;
 let openTaskId = null;
-let saveTimer = null;
 
-function createSampleData() {
-  const categories = [
-    { id: createId(), name: 'Work', icon: '💼' },
-    { id: createId(), name: 'Personal', icon: '🏠' },
-    { id: createId(), name: 'Study', icon: '📚' },
-    { id: createId(), name: 'Home', icon: '🏡' },
-  ];
-  const [work, personal, study, home] = categories;
-  const sampleTask = (category, title, time, done = false, overrides = {}) => ({
-    id: createId(), categoryId: category.id, title, time, done, date: todayIsoDate(), description: '', priority: 'none',
-    subtasks: [], notes: '', createdAt: Date.now(), ...overrides,
-  });
-  return {
-    version: 1,
-    activeCategoryId: work.id,
-    categories,
-    tasks: [
-      sampleTask(work, 'Reply to client emails', '09:00', true),
-      sampleTask(work, 'Finish project proposal', '11:00', false, {
-        description: 'Finalize the proposal. Include timeline, scope and pricing details.',
-        priority: 'high',
-        subtasks: [
-          { id: createId(), text: 'Outline key points', done: true },
-          { id: createId(), text: 'Add timeline and milestones', done: true },
-          { id: createId(), text: 'Include pricing details', done: false },
-          { id: createId(), text: 'Proofread and polish', done: false },
-        ],
-        notes: 'Keep it concise and focus on business value. ✨',
-      }),
-      sampleTask(work, 'Team sync meeting', '13:00', true),
-      sampleTask(work, 'Update roadmap', '15:00'),
-      sampleTask(personal, 'Call mom', '18:00', false, { priority: 'medium' }),
-      sampleTask(study, 'Read one chapter', '', false),
-      sampleTask(home, 'Water the plants 🌿', '08:00', false),
-    ],
-  };
-}
-
-let savingEnabled = false;
-function scheduleSave() {
-  if (!savingEnabled || !state) return;
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => api.save(state), SAVE_DELAY_MS);
-}
-function saveNow() {
-  clearTimeout(saveTimer);
-  if (state && savingEnabled) (api.saveSync || api.save)(state);
-}
 window.addEventListener('beforeunload', saveNow);
 
-const getCategory = (id) => state.categories.find((category) => category.id === id);
-const getTask = (id) => state.tasks.find((task) => task.id === id);
-const getCurrentCategoryTasks = () => state.tasks.filter((task) => task.categoryId === state.activeCategoryId);
 const getTaskRow = (id) => document.querySelector(`.task[data-id="${id}"]`);
 
 function renderGreeting() {
@@ -256,8 +192,6 @@ function renderTabs() {
   select('#addCategoryTab').onclick = addCategory;
   tabs.querySelector('.tab.active')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
 }
-
-const categoryIndex = (id) => state.categories.findIndex((category) => category.id === id);
 
 function moveCategory(id, targetIndex) {
   const currentIndex = categoryIndex(id);
@@ -425,15 +359,8 @@ const ICON_NOTES = '<svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z M14 3v5h5
 const ICON_CLOSE = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 const ICON_CHECK = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 
-const STATUSES = {
-  todo: { label: 'To do' },
-  progress: { label: 'Doing' },
-  done: { label: 'Done' },
-};
-const STATUS_ORDER = ['todo', 'progress', 'done'];
 const STATUS_RANK = { progress: 0, todo: 1 };
 const PRIORITY_RANK = { high: 0, medium: 1, low: 2, none: 3 };
-const priorityOf = (task) => task.priority || 'none';
 
 function moveTaskToEnd(task) {
   state.tasks.splice(state.tasks.indexOf(task), 1);
@@ -1354,17 +1281,6 @@ document.addEventListener('keydown', (event) => {
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'n') { event.preventDefault(); focusAddTaskInput(); }
 });
 
-function adoptData(data) {
-  state = data;
-  if (!getCategory(state.activeCategoryId)) state.activeCategoryId = state.categories[0].id;
-  state.showDailyProgress ??= true;
-  state.use24HourTime ??= systemUses24HourTime();
-  for (const task of state.tasks) {
-    if (!STATUSES[task.status]) task.status = task.done ? 'done' : 'todo';
-    task.done = task.status === 'done';
-  }
-}
-
 function renderAll() {
   applyTheme();
   renderGreeting();
@@ -1379,7 +1295,7 @@ let hasStarted = false;
 function startWithData(data) {
   clearInterval(folderWaitTimer);
   adoptData(data);
-  savingEnabled = true;
+  enableSaving();
   if (!hasStarted) {
     hasStarted = true;
     select('#brand').insertAdjacentHTML('beforeend', '<span class="mini-count" id="miniCount"></span>');
