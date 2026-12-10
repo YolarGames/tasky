@@ -100,9 +100,11 @@ function rememberCollapsedPosition() {
   savePreferences();
 }
 
-function setBounds(bounds) {
+const currentWidth = () => (isExpanded ? EXPANDED_WIDTH : COLLAPSED_WIDTH);
+
+function setBounds({ x, y, height }) {
   mainWindow.setResizable(true);
-  mainWindow.setBounds(bounds);
+  mainWindow.setBounds({ x, y, width: currentWidth(), height });
   mainWindow.setResizable(false);
 }
 
@@ -131,8 +133,8 @@ function setPinned(pinned) {
 
 function resetPosition() {
   const workArea = screen.getPrimaryDisplay().workArea;
-  const { width, height } = mainWindow.getBounds();
-  setBounds({ x: workArea.x + workArea.width - width - SCREEN_MARGIN + SHADOW_GUTTER, y: workArea.y + SCREEN_MARGIN, width, height });
+  const { height } = mainWindow.getBounds();
+  setBounds({ x: workArea.x + workArea.width - currentWidth() - SCREEN_MARGIN + SHADOW_GUTTER, y: workArea.y + SCREEN_MARGIN, height });
   expandSide = 'left';
   mainWindow.emit('moved');
   mainWindow.show();
@@ -163,11 +165,11 @@ function registerWidgetWindowIpc({ onPinnedChanged }) {
       expandSide = sideWithRoomToExpand(bounds);
       isExpanded = true;
       const x = expandSide === 'left' ? bounds.x - EXPANSION_WIDTH : bounds.x;
-      setBounds({ x, y: bounds.y, width: EXPANDED_WIDTH, height: bounds.height });
+      setBounds({ x, y: bounds.y, height: bounds.height });
     } else if (!expand && isExpanded) {
       isExpanded = false;
       const x = expandSide === 'left' ? bounds.x + EXPANSION_WIDTH : bounds.x;
-      setBounds({ x, y: bounds.y, width: COLLAPSED_WIDTH, height: bounds.height });
+      setBounds({ x, y: bounds.y, height: bounds.height });
     }
     return expandSide;
   });
@@ -180,7 +182,7 @@ function registerWidgetWindowIpc({ onPinnedChanged }) {
       const workArea = workAreaFor(bounds);
       y = Math.max(workArea.y, Math.min(y, workArea.y + workArea.height - fullHeight));
     }
-    setBounds({ x: bounds.x, y, width: bounds.width, height: mini ? MINI_HEIGHT : fullHeight });
+    setBounds({ x: bounds.x, y, height: mini ? MINI_HEIGHT : fullHeight });
     return isMini;
   });
 
