@@ -1,6 +1,7 @@
 const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage, screen, globalShortcut, shell, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const { userDataPath } = require('./main/user-data-folder');
 
 const COLLAPSED_WIDTH = 400;
 const EXPANDED_WIDTH = 780;
@@ -41,7 +42,6 @@ let fullHeight = DEFAULT_HEIGHT;
 let minHeight = 0;
 let resizeDrag = null;
 
-const userDataPath = (fileName) => path.join(app.getPath('userData'), fileName);
 const getDataFolder = () => preferences.dataDir || app.getPath('userData');
 const dataFolderPath = (fileName) => path.join(getDataFolder(), fileName);
 const blockFor = (milliseconds) => Atomics.wait(new Int32Array(new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT)), 0, 0, milliseconds);
