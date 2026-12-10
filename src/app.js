@@ -12,7 +12,8 @@ import { showTimePicker } from './pickers/time-picker.js';
 import { closeMenu, initPopupMenu, showMenu } from './popup-menu.js';
 import { renderProgressSummary } from './progress-summary.js';
 import { parseQuickAddText } from './quick-add-parser.js';
-import { PRIORITIES, PRIORITY_ORDER, STATUSES, STATUS_ORDER, adoptData, categoryIndex, createId, createSampleData, enableSaving, getCategory, getCurrentCategoryTasks, getTask, priorityOf, saveNow, scheduleSave, state } from './task-store.js';
+import { showPriorityMenu, showStatusMenu, showTaskMenu } from './task-menus.js';
+import { PRIORITIES, STATUSES, adoptData, categoryIndex, createId, createSampleData, enableSaving, getCategory, getCurrentCategoryTasks, getTask, priorityOf, saveNow, scheduleSave, state } from './task-store.js';
 import { showToast } from './toast.js';
 
 const CLOCK_REFRESH_MS = 60_000;
@@ -243,22 +244,6 @@ function statusPillHtml(status, extraClass = '') {
   return `<button class="status-pill status-${status} ${extraClass}"><span class="status-dot"></span>${STATUSES[status].label}</button>`;
 }
 
-const statusIconHtml = (status) => `<span class="status-pill status-${status} icon-only"><span class="status-dot"></span></span>`;
-const priorityDotHtml = (priority) => `<span class="priority-dot" style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${PRIORITIES[priority].color}"></span>`;
-
-function showStatusMenu(anchor, task, afterChange) {
-  showMenu(anchor, STATUS_ORDER.map((status) => ({
-    icon: statusIconHtml(status),
-    label: STATUSES[status].label, checked: task.status === status,
-    onClick: () => {
-      const wasDone = task.status === 'done';
-      setTaskStatus(task, status);
-      scheduleSave();
-      afterChange?.(status, wasDone);
-    },
-  })));
-}
-
 function taskRowHtml(task, rowIndex, skipEnterAnimation = false) {
   const completedSubtasks = task.subtasks.filter((subtask) => subtask.done).length;
   const metaItems = [];
@@ -370,7 +355,7 @@ taskListElement.addEventListener('click', (event) => {
   if (event.target.closest('.checkbox')) return toggleTaskDone(taskId, row);
   if (event.target.closest('.delete-button')) return deleteTask(taskId);
   const statusPill = event.target.closest('.status-pill');
-  if (statusPill) return showStatusMenu(statusPill, getTask(taskId), (status, wasDone) => onStatusChanged(taskId, status, wasDone));
+  if (statusPill) return showStatusMenu(statusPill, getTask(taskId));
   if (openTaskId === taskId) closeDetail();
   else openDetail(taskId);
 });
@@ -401,6 +386,14 @@ function enableTaskRowReordering() {
     onReorder: () => { scheduleSave(); renderTaskList({ animate: true }); },
     onDragEnd: clearTabDropIntoMarks,
   });
+}
+
+export function changeTaskStatus(taskId, status) {
+  const task = getTask(taskId);
+  const wasDone = task.status === 'done';
+  setTaskStatus(task, status);
+  scheduleSave();
+  onStatusChanged(taskId, status, wasDone);
 }
 
 function onStatusChanged(taskId, status, wasDone) {
@@ -442,7 +435,7 @@ function addTask(text) {
   renderProgressSummary();
 }
 
-function deleteTask(taskId) {
+export function deleteTask(taskId) {
   const index = state.tasks.findIndex((task) => task.id === taskId);
   if (index < 0) return;
   const [removedTask] = state.tasks.splice(index, 1);
@@ -457,40 +450,7 @@ function deleteTask(taskId) {
   });
 }
 
-function showTaskMenu(taskId, anchor, { offerOpenDetails = true } = {}) {
-  const task = getTask(taskId);
-  const otherCategories = state.categories.filter((category) => category.id !== task.categoryId);
-  const setStatusTo = (status) => () => {
-    const wasDone = task.status === 'done';
-    setTaskStatus(task, status);
-    scheduleSave();
-    onStatusChanged(taskId, status, wasDone);
-  };
-  showMenu(anchor, [
-    ...(offerOpenDetails ? [{ icon: '📄', label: 'Open details', onClick: () => openDetail(taskId) }] : []),
-    { label: 'Status', header: true },
-    ...STATUS_ORDER.map((status) => ({
-      icon: statusIconHtml(status),
-      label: STATUSES[status].label, checked: task.status === status, onClick: setStatusTo(status),
-    })),
-    { label: 'Priority', header: true },
-    ...PRIORITY_ORDER.map((priority) => ({
-      icon: priorityDotHtml(priority),
-      label: PRIORITIES[priority].label, checked: priorityOf(task) === priority, onClick: () => setTaskPriority(taskId, priority),
-    })),
-    { separator: true },
-    { icon: '📋', label: 'Duplicate', onClick: () => duplicateTask(taskId) },
-    ...(otherCategories.length ? [
-      { separator: true },
-      { label: 'Move to', header: true },
-      ...otherCategories.map((category) => ({ icon: category.icon, label: category.name, onClick: () => moveTaskToCategory(taskId, category.id) })),
-    ] : []),
-    { separator: true },
-    { icon: '🗑️', label: 'Delete', danger: true, onClick: () => deleteTask(taskId) },
-  ]);
-}
-
-function duplicateTask(taskId) {
+export function duplicateTask(taskId) {
   const task = getTask(taskId);
   const copy = { ...structuredClone(task), id: createId(), title: task.title + ' (copy)', status: 'todo', done: false, doneAt: null, createdAt: Date.now() };
   copy.subtasks.forEach((subtask) => (subtask.id = createId()));
@@ -498,7 +458,7 @@ function duplicateTask(taskId) {
   scheduleSave(); renderTaskList({ animate: true }); renderProgressSummary();
 }
 
-function moveTaskToCategory(taskId, categoryId) {
+export function moveTaskToCategory(taskId, categoryId) {
   const task = getTask(taskId);
   task.categoryId = categoryId;
   moveTaskToEnd(task);
@@ -519,7 +479,7 @@ select('#addTaskForm').addEventListener('submit', (event) => {
 
 let detailAnimation = Promise.resolve();
 
-async function openDetail(taskId) {
+export async function openDetail(taskId) {
   openTaskId = taskId;
   document.querySelectorAll('.task').forEach((row) => row.classList.toggle('selected', row.dataset.id === taskId));
   fillDetail();
@@ -601,12 +561,9 @@ function renderDetailStatus() {
   const task = getTask(openTaskId); if (!task) return;
   select('#detailStatus').innerHTML = statusPillHtml(task.status, 'large');
 }
-select('#detailStatus').onclick = (event) => {
-  const taskId = openTaskId;
-  showStatusMenu(event.currentTarget, getTask(taskId), (status, wasDone) => onStatusChanged(taskId, status, wasDone));
-};
+select('#detailStatus').onclick = (event) => showStatusMenu(event.currentTarget, getTask(openTaskId));
 
-function setTaskPriority(taskId, priority) {
+export function setTaskPriority(taskId, priority) {
   const task = getTask(taskId);
   if (!task || task.priority === priority) return;
   task.priority = priority;
@@ -658,14 +615,7 @@ function setOpenTaskTime(hhmm) { getTask(openTaskId).time = hhmm; scheduleSave()
 select('#detailDateButton').onclick = (event) => showDatePicker(event.currentTarget, getTask(openTaskId).date, setOpenTaskDate);
 select('#detailTimeButton').onclick = (event) => showTimePicker(event.currentTarget, getTask(openTaskId).time, setOpenTaskTime);
 
-select('#detailPriority').onclick = (event) => {
-  const task = getTask(openTaskId);
-  showMenu(event.currentTarget, PRIORITY_ORDER.map((priority) => ({
-    icon: priorityDotHtml(priority),
-    label: PRIORITIES[priority].label, checked: task.priority === priority,
-    onClick: () => setTaskPriority(task.id, priority),
-  })));
-};
+select('#detailPriority').onclick = (event) => showPriorityMenu(event.currentTarget, getTask(openTaskId));
 
 const subtaskListElement = select('#detailSubtasks');
 const getOpenTaskSubtask = (subtaskId) => getTask(openTaskId).subtasks.find((subtask) => subtask.id === subtaskId);
