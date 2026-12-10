@@ -1,3 +1,4 @@
+import { glideFromOffset, nextFrame, wait } from './animation-timing.js';
 import { api } from './desktop-bridge.js';
 import { fitTextareaHeight, restartAnimation, select } from './element-helpers.js';
 import { escapeHtml } from './html-escaping.js';
@@ -28,10 +29,8 @@ const DISABLED_MENU_ITEM_OPACITY = 0.4;
 const RESORT_DELAY_AFTER_DONE_MS = 650;
 const RESORT_DELAY_AFTER_UNDONE_MS = 200;
 const RESORT_DELAY_AFTER_CHANGE_MS = 150;
-const GLIDE_EASING = 'cubic-bezier(.2,.8,.2,1)';
 const TAB_GLIDE_MS = 380;
 const ROW_GLIDE_MS = 420;
-const MIN_GLIDE_DISTANCE_PX = 1;
 const TAB_EDGE_SCROLL_ZONE_PX = 30;
 const TAB_EDGE_SCROLL_STEP_PX = 8;
 const MENU_ANCHOR_GAP_PX = 4;
@@ -330,7 +329,7 @@ function moveCategory(id, targetIndex) {
   renderStats();
   document.querySelectorAll('.tab[data-id]').forEach((tab) => {
     const offsetX = (leftBeforeMove.get(tab.dataset.id) ?? 0) - tab.getBoundingClientRect().left;
-    if (Math.abs(offsetX) > MIN_GLIDE_DISTANCE_PX) tab.animate([{ transform: `translateX(${offsetX}px)` }, { transform: 'none' }], { duration: TAB_GLIDE_MS, easing: GLIDE_EASING });
+    glideFromOffset(tab, 'X', offsetX, TAB_GLIDE_MS);
   });
 }
 
@@ -569,7 +568,7 @@ function glideRowsFrom(previousRowTops) {
     const previousTop = previousRowTops.get(row.dataset.id);
     if (previousTop == null) { row.classList.remove('no-enter-animation'); return; }
     const offsetY = previousTop - row.getBoundingClientRect().top;
-    if (Math.abs(offsetY) > MIN_GLIDE_DISTANCE_PX) row.animate([{ transform: `translateY(${offsetY}px)` }, { transform: 'none' }], { duration: ROW_GLIDE_MS, easing: GLIDE_EASING });
+    glideFromOffset(row, 'Y', offsetY, ROW_GLIDE_MS);
   });
 }
 
@@ -830,8 +829,6 @@ select('#addTaskForm').addEventListener('submit', (event) => {
 });
 
 let detailAnimation = Promise.resolve();
-const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
-const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
 async function openDetail(taskId) {
   openTaskId = taskId;
