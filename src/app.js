@@ -1,5 +1,6 @@
 import { api } from './desktop-bridge.js';
 import { fitTextareaHeight, restartAnimation, select } from './element-helpers.js';
+import { escapeHtml } from './html-escaping.js';
 
 const RANDOM_ID_RADIX = 36;
 const RANDOM_ID_LENGTH = 8;
@@ -64,8 +65,6 @@ const SUN_ICON = '☀️';
 const padTimePart = (value) => String(value).padStart(TIME_PART_DIGITS, '0');
 const parseHHMM = (hhmm) => { const [hour, minute] = hhmm.split(':').map(Number); return { hour, minute }; };
 const createId = () => Math.random().toString(RANDOM_ID_RADIX).slice(2, 2 + RANDOM_ID_LENGTH);
-const HTML_ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
-const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (character) => HTML_ESCAPES[character]);
 const todayIsoDate = () => {
   const now = new Date();
   now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
