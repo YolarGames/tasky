@@ -16,4 +16,4 @@
 .subtask:hover .delete-button { opacity: 1; transform: none; }
 .subtask-add { display: flex; align-items: center; gap: 11px; padding: 5px 0; }
 .subtask-add .plus { width: 18px; text-align: center; font-size: 18px; }
-.subtask-add input { flex: 1; height: 26px; }
+.subtask-add textarea { flex: 1; min-height: 26px; padding: 4px 0; line-height: 1.4; resize: none; overflow: hidden; }

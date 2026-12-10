@@ -1,5 +1,5 @@
 import { popCheckbox } from './celebration-effects.js';
-import { select } from './element-helpers.js';
+import { fitTextareaHeight, select } from './element-helpers.js';
 import { escapeHtml } from './html-escaping.js';
 import { enableRowReordering } from './list-reordering.js';
 import { openTaskId } from './task-detail-panel.js';
@@ -54,7 +54,18 @@ export function initSubtaskList() {
     const text = input.value.trim(); if (!text) return;
     getTask(openTaskId).subtasks.push({ id: createId(), text, done: false });
     input.value = '';
+    fitTextareaHeight(input);
     refreshSubtasksAfterChange();
+  });
+  const subtaskInput = select('#detailSubtaskInput');
+  subtaskInput.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' || event.isComposing) return;
+    event.preventDefault();
+    select('#detailSubtaskForm').requestSubmit();
+  });
+  subtaskInput.addEventListener('input', () => {
+    if (subtaskInput.value.includes('\n')) subtaskInput.value = subtaskInput.value.replace(/\n/g, ' ');
+    fitTextareaHeight(subtaskInput);
   });
   subtaskListElement.addEventListener('click', (event) => {
     const row = event.target.closest('.subtask'); if (!row) return;
