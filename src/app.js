@@ -5,12 +5,13 @@ import { api } from './desktop-bridge.js';
 import { select } from './element-helpers.js';
 import { renderGreeting } from './greeting.js';
 import { escapeHtml } from './html-escaping.js';
-import { closeMenu, initPopupMenu } from './popup-menu.js';
+import { initKeyboardShortcuts } from './keyboard-shortcuts.js';
+import { initPopupMenu } from './popup-menu.js';
 import { renderProgressSummary } from './progress-summary.js';
 import { changeTasksFolder, initSettingsMenu } from './settings-menu.js';
 import { initSubtaskList } from './subtask-list.js';
-import { focusAddTaskInput, initAddTaskForm } from './task-actions.js';
-import { closeDetail, initTaskDetailPanel, openTaskId } from './task-detail-panel.js';
+import { initAddTaskForm } from './task-actions.js';
+import { initTaskDetailPanel } from './task-detail-panel.js';
 import { initTaskListView, renderTaskList } from './task-list-view.js';
 import { adoptData, createSampleData, enableSaving, saveNow, scheduleSave } from './task-store.js';
 import { applyTheme, initTheme } from './theme.js';
@@ -21,14 +22,6 @@ const LOAD_ATTEMPTS = 6;
 const LOAD_RETRY_BACKOFF_MS = 500;
 const FOLDER_WAIT_MS = 120_000;
 const FOLDER_POLL_MS = 2_000;
-
-document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape') {
-    if (select('#menuLayer').children.length) return closeMenu();
-    if (openTaskId) return closeDetail();
-  }
-  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'n') { event.preventDefault(); focusAddTaskInput(); }
-});
 
 function renderAll() {
   applyTheme();
@@ -95,6 +88,7 @@ function waitForFolder(folder) {
   initSubtaskList();
   initTaskDetailPanel();
   initSettingsMenu();
+  initKeyboardShortcuts();
   await initWindowControls();
   let result = { status: 'error' };
   for (let attempt = 0; attempt < LOAD_ATTEMPTS; attempt++) {
