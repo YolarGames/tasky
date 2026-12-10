@@ -1,21 +1,20 @@
 import { nextFrame, wait } from './animation-timing.js';
 import { initCategoryTabs, renderTabs } from './category-tabs.js';
-import { popCheckbox } from './celebration-effects.js';
 import { initDailyScenes, renderScene } from './daily-scenes.js';
 import { formatDateForDisplay, formatTimeForDisplay, todayIsoDate } from './date-time-format.js';
 import { api } from './desktop-bridge.js';
 import { fitTextareaHeight, select } from './element-helpers.js';
 import { renderGreeting } from './greeting.js';
 import { escapeHtml } from './html-escaping.js';
-import { enableRowReordering } from './list-reordering.js';
 import { showDatePicker } from './pickers/date-picker.js';
 import { showTimePicker } from './pickers/time-picker.js';
 import { closeMenu, initPopupMenu, showMenu } from './popup-menu.js';
 import { renderProgressSummary } from './progress-summary.js';
+import { initSubtaskList, renderSubtasks } from './subtask-list.js';
 import { clearCompleted, focusAddTaskInput, initAddTaskForm } from './task-actions.js';
-import { EMPTY_LIST_HTML, ICON_CHECK, ICON_CLOSE, initTaskListView, renderTaskList, rerenderTaskRow, statusPillHtml } from './task-list-view.js';
+import { EMPTY_LIST_HTML, initTaskListView, renderTaskList, rerenderTaskRow, statusPillHtml } from './task-list-view.js';
 import { showPriorityMenu, showStatusMenu, showTaskMenu } from './task-menus.js';
-import { PRIORITIES, adoptData, createId, createSampleData, enableSaving, getTask, priorityOf, saveNow, scheduleSave, state } from './task-store.js';
+import { PRIORITIES, adoptData, createSampleData, enableSaving, getTask, priorityOf, saveNow, scheduleSave, state } from './task-store.js';
 import { showToast } from './toast.js';
 
 const CLOCK_REFRESH_MS = 60_000;
@@ -120,19 +119,6 @@ export function renderDetailPriority() {
   select('#detailPriority').innerHTML = `<span class="chip priority-${priority}">${label}<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></span>`;
 }
 
-const subtaskCountText = (task) => `${task.subtasks.filter((subtask) => subtask.done).length} / ${task.subtasks.length}`;
-
-function renderSubtasks() {
-  const task = getTask(openTaskId);
-  select('#detailSubtaskCount').textContent = subtaskCountText(task);
-  select('#detailSubtasks').innerHTML = task.subtasks.map((subtask) => `
-    <li class="subtask ${subtask.done ? 'done' : ''}" data-id="${subtask.id}" draggable="true">
-      <button class="checkbox ${subtask.done ? 'on' : ''}">${ICON_CHECK}</button>
-      <span class="subtask-text" spellcheck="false">${escapeHtml(subtask.text)}</span>
-      <button class="delete-button" title="Remove">${ICON_CLOSE}</button>
-    </li>`).join('');
-}
-
 function bindDetailTextField(selector, field, afterInput) {
   const textarea = select(selector);
   textarea.addEventListener('input', () => {
@@ -157,68 +143,6 @@ select('#detailDateButton').onclick = (event) => showDatePicker(event.currentTar
 select('#detailTimeButton').onclick = (event) => showTimePicker(event.currentTarget, getTask(openTaskId).time, setOpenTaskTime);
 
 select('#detailPriority').onclick = (event) => showPriorityMenu(event.currentTarget, getTask(openTaskId));
-
-const subtaskListElement = select('#detailSubtasks');
-const getOpenTaskSubtask = (subtaskId) => getTask(openTaskId).subtasks.find((subtask) => subtask.id === subtaskId);
-
-select('#detailSubtaskForm').addEventListener('submit', (event) => {
-  event.preventDefault();
-  const input = select('#detailSubtaskInput');
-  const text = input.value.trim(); if (!text) return;
-  getTask(openTaskId).subtasks.push({ id: createId(), text, done: false });
-  input.value = '';
-  scheduleSave(); renderSubtasks(); rerenderTaskRow(openTaskId);
-});
-subtaskListElement.addEventListener('click', (event) => {
-  const row = event.target.closest('.subtask'); if (!row) return;
-  const task = getTask(openTaskId);
-  const subtask = getOpenTaskSubtask(row.dataset.id);
-  if (event.target.closest('.checkbox')) {
-    subtask.done = !subtask.done;
-    row.classList.toggle('done', subtask.done);
-    const checkbox = row.querySelector('.checkbox');
-    checkbox.classList.toggle('on', subtask.done);
-    popCheckbox(checkbox, subtask.done);
-    select('#detailSubtaskCount').textContent = subtaskCountText(task);
-    scheduleSave(); rerenderTaskRow(openTaskId);
-  } else if (event.target.closest('.delete-button')) {
-    task.subtasks = task.subtasks.filter((other) => other.id !== subtask.id);
-    scheduleSave(); renderSubtasks(); rerenderTaskRow(openTaskId);
-  } else if (event.target.closest('.subtask-text') && !event.target.isContentEditable) {
-    startEditingSubtask(row, event.target.closest('.subtask-text'), event);
-  }
-});
-function startEditingSubtask(row, textElement, clickEvent) {
-  row.draggable = false;
-  textElement.contentEditable = 'plaintext-only';
-  textElement.focus();
-  const caret = document.caretRangeFromPoint(clickEvent.clientX, clickEvent.clientY);
-  getSelection().removeAllRanges();
-  getSelection().addRange(caret);
-}
-subtaskListElement.addEventListener('focusout', (event) => {
-  if (!event.target.classList.contains('subtask-text')) return;
-  event.target.removeAttribute('contenteditable');
-  event.target.closest('.subtask').draggable = true;
-});
-subtaskListElement.addEventListener('input', (event) => {
-  const row = event.target.closest('.subtask'); if (!row) return;
-  getOpenTaskSubtask(row.dataset.id).text = event.target.textContent;
-  scheduleSave();
-});
-subtaskListElement.addEventListener('keydown', (event) => {
-  if (event.key === 'Enter' && event.target.classList.contains('subtask-text')) { event.preventDefault(); event.target.blur(); }
-});
-
-function enableSubtaskRowReordering() {
-  enableRowReordering({
-    list: subtaskListElement,
-    rowSelector: '.subtask',
-    getItems: () => getTask(openTaskId).subtasks,
-    findItem: getOpenTaskSubtask,
-    onReorder: () => { scheduleSave(); renderSubtasks(); },
-  });
-}
 
 select('#detailCloseButton').onclick = closeDetail;
 select('#detailMoreButton').onclick = (event) => showTaskMenu(openTaskId, event.currentTarget, { offerOpenDetails: false });
@@ -435,7 +359,7 @@ function waitForFolder(folder) {
   initTaskListView();
   initAddTaskForm();
   initCategoryTabs();
-  enableSubtaskRowReordering();
+  initSubtaskList();
   renderPinButton(await api.isPinned());
   let result = { status: 'error' };
   for (let attempt = 0; attempt < LOAD_ATTEMPTS; attempt++) {
