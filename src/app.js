@@ -4,6 +4,7 @@ import { SCENES, getSceneIndex, initDailyScenes, renderScene } from './daily-sce
 import { formatDateForDisplay, formatHHMM, formatTimeForDisplay, padTimePart, parseHHMM, parseIsoDate, toIsoDate, todayIsoDate } from './date-time-format.js';
 import { api } from './desktop-bridge.js';
 import { fitTextareaHeight, restartAnimation, select } from './element-helpers.js';
+import { renderGreeting } from './greeting.js';
 import { escapeHtml } from './html-escaping.js';
 import { closeMenu, initPopupMenu, showMenu } from './popup-menu.js';
 import { parseQuickAddText } from './quick-add-parser.js';
@@ -30,14 +31,6 @@ const TAB_EDGE_SCROLL_ZONE_PX = 30;
 const TAB_EDGE_SCROLL_STEP_PX = 8;
 const NEW_LIST_ICON_OFFSET = 4;
 
-const GREETINGS = [
-  { untilHour: 12, text: 'Good morning', icon: '☀️' },
-  { untilHour: 17, text: 'Good afternoon', icon: '🌤️' },
-  { untilHour: 21, text: 'Good evening', icon: '🌙' },
-  { untilHour: HOURS_PER_DAY, text: 'Good night', icon: '🌙' },
-];
-const SUN_ICON = '☀️';
-
 const CATEGORY_ICONS = ['💼', '🏠', '📚', '🏡', '💪', '🎨', '🛒', '✈️', '💡', '🎯', '🌱', '💰', '🧘', '🎮', '🍳', '❤️', '🐾', '📝'];
 
 let openTaskId = null;
@@ -45,15 +38,6 @@ let openTaskId = null;
 window.addEventListener('beforeunload', saveNow);
 
 const getTaskRow = (id) => document.querySelector(`.task[data-id="${id}"]`);
-
-function renderGreeting() {
-  const hour = new Date().getHours();
-  const { text, icon } = GREETINGS.find((greeting) => hour < greeting.untilHour);
-  select('#greeting').textContent = text;
-  const greetingIcon = select('#greetingIcon');
-  greetingIcon.textContent = icon;
-  greetingIcon.classList.toggle('moon', icon !== SUN_ICON);
-}
 
 export function renderStats(celebrate = false) {
   const categoryTasks = getCurrentCategoryTasks();
@@ -79,7 +63,6 @@ export function renderStats(celebrate = false) {
 }
 
 const EMPTY_LIST_HTML = `<li class="empty"><span class="empty-icon">🌱</span>Nothing here yet.<br/>Add your first task below.</li>`;
-
 
 function renderTabs() {
   const tabs = select('#tabs');
