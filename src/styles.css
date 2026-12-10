@@ -128,36 +128,6 @@ body.side-left .panes { flex-direction: row-reverse; }
   min-height: 0;
 }
 
-.daily-progress {
-  background: var(--surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: 14px;
-  padding: 14px 16px 14px;
-  flex: none;
-}
-.daily-progress-header { display: flex; align-items: center; gap: 12px; }
-.greeting-icon { font-size: 24px; animation: spin 18s linear infinite; }
-.greeting-icon.moon { animation: bob 4s ease-in-out infinite; }
-@keyframes spin { to { transform: rotate(360deg); } }
-@keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
-.greeting { font-size: 18px; font-weight: 650; letter-spacing: -.01em; }
-.progress-summary { font-size: 12px; color: var(--text-muted); margin-top: 1px; }
-.progress-row { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
-.progress { flex: 1; height: 8px; border-radius: 99px; background: var(--progress-track); overflow: hidden; }
-.progress-fill {
-  height: 100%; width: 0; border-radius: 99px;
-  background: linear-gradient(90deg, var(--progress-gradient-start), var(--green));
-  transition: width .6s var(--spring);
-  position: relative; overflow: hidden;
-}
-.progress-fill::after {
-  content: ""; position: absolute; inset: 0;
-  background: linear-gradient(90deg, transparent, var(--progress-shine), transparent);
-  transform: translateX(-100%); animation: shimmer 2.8s ease-in-out infinite;
-}
-@keyframes shimmer { 60%, 100% { transform: translateX(100%); } }
-.progress-percent { font-size: 12px; font-weight: 600; color: var(--text-secondary); min-width: 32px; text-align: right; font-variant-numeric: tabular-nums; }
-
 .task-list::-webkit-scrollbar, .detail-scroll::-webkit-scrollbar, .menu::-webkit-scrollbar { width: 6px; }
 .task-list::-webkit-scrollbar-thumb, .detail-scroll::-webkit-scrollbar-thumb, .menu::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 9px; }
 
