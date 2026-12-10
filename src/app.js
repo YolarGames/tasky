@@ -1,6 +1,6 @@
 import { api } from './desktop-bridge.js';
+import { fitTextareaHeight, restartAnimation, select } from './element-helpers.js';
 
-const select = (selector) => document.querySelector(selector);
 const RANDOM_ID_RADIX = 36;
 const RANDOM_ID_LENGTH = 8;
 const ISO_DATE_LENGTH = 10;
@@ -71,7 +71,6 @@ const todayIsoDate = () => {
   now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
   return now.toISOString().slice(0, ISO_DATE_LENGTH);
 };
-const restartAnimation = (element, className) => { element.classList.remove(className); void element.offsetWidth; element.classList.add(className); };
 
 const CATEGORY_ICONS = ['💼', '🏠', '📚', '🏡', '💪', '🎨', '🛒', '✈️', '💡', '🎯', '🌱', '💰', '🧘', '🎮', '🍳', '❤️', '🐾', '📝'];
 const PRIORITIES = {
@@ -878,7 +877,6 @@ async function closeDetail() {
   await detailAnimation;
 }
 
-function fitTextareaHeight(textarea) { textarea.style.height = 'auto'; textarea.style.height = textarea.scrollHeight + 'px'; }
 const fitDetailTextareas = () => ['#detailTitle', '#detailDescription', '#detailNotes'].forEach((selector) => fitTextareaHeight(select(selector)));
 
 function fillDetail() {
