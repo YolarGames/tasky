@@ -1,4 +1,3 @@
-// Browser fallback so the UI can be previewed outside Electron (never used inside the app).
 const IN_APP = navigator.userAgent.includes('Electron');
 const api = window.tasky || (IN_APP ? null : {
   load: async () => { try { const d = JSON.parse(localStorage.getItem('tasky')); return d ? { status: 'ok', data: d } : { status: 'empty' }; } catch { return { status: 'empty' }; } },
@@ -35,7 +34,6 @@ const PRIORITY = {
   none: { label: 'None', color: 'var(--priority-none)' },
 };
 
-// ---------- state ----------
 let S = null;
 let openId = null;
 let saveTimer = null;
@@ -90,7 +88,6 @@ const cat = (id) => S.categories.find((c) => c.id === id);
 const task = (id) => S.tasks.find((t) => t.id === id);
 const catTasks = () => S.tasks.filter((t) => t.catId === S.activeCat);
 
-// ---------- formatting ----------
 const toHHMM = (h, m) => `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 function fmtTime(hhmm) {
   if (!hhmm) return '';
@@ -114,7 +111,6 @@ function fmtDate(iso) {
   return d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
 }
 
-// Pull a time like "5pm", "at 9:30am" or "17:00" off the end of a quick-add title.
 function parseQuickAdd(text) {
   let title = text.trim(), time = '', priority = 'none';
   const pr = title.match(/\s!(high|med|medium|low)\b/i);
@@ -129,7 +125,6 @@ function parseQuickAdd(text) {
   return { title: title.trim() || text.trim(), time, priority };
 }
 
-// ---------- header / greeting ----------
 function renderGreeting() {
   const h = new Date().getHours();
   const [g, icon] = h < 12 ? ['Good morning', '☀️'] : h < 17 ? ['Good afternoon', '🌤️'] : h < 21 ? ['Good evening', '🌙'] : ['Good night', '🌙'];
@@ -155,7 +150,6 @@ function renderStats(celebrate = false) {
     pc.classList.remove('grow'); void pc.offsetWidth; pc.classList.add('grow');
     floatHearts();
   }
-  // tab counters
   document.querySelectorAll('.tab[data-id]').forEach((el) => {
     const n = S.tasks.filter((t) => t.catId === el.dataset.id && !t.done).length;
     const c = el.querySelector('.count'); if (c) c.textContent = n || '';
@@ -166,7 +160,6 @@ function renderStats(celebrate = false) {
 
 const EMPTY_LIST_HTML = `<li class="empty"><span class="big">🌱</span>Nothing here yet.<br/>Add your first task below.</li>`;
 
-// ---------- daily footer (a different little scene every day) ----------
 const SCENES = [
   { name: 'sprout', mark: '♡',
     text: 'Small steps,<br/>big progress.',
@@ -230,7 +223,6 @@ function renderFooter(force = false) {
   pc.classList.remove('swap'); void pc.offsetWidth; pc.classList.add('swap');
   if (S) renderStats();
 }
-// click the footer to peek at the other scenes
 $('#plantCard').addEventListener('click', () => { sceneOffset++; renderFooter(true); });
 
 function floatHearts() {
@@ -248,7 +240,6 @@ function floatHearts() {
   }
 }
 
-// ---------- tabs ----------
 function renderTabs() {
   const nav = $('#tabs');
   nav.innerHTML = S.categories.map((c) => `
@@ -265,7 +256,6 @@ function renderTabs() {
   nav.querySelector('.tab.active')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
 }
 
-// ----- reorder lists: drag a tab, or use the right-click menu -----
 function moveCat(id, toIndex) {
   const from = S.categories.findIndex((c) => c.id === id);
   if (from < 0) return;
@@ -277,7 +267,6 @@ function moveCat(id, toIndex) {
   persist();
   renderTabs();
   renderStats();
-  // glide tabs into their new spots
   document.querySelectorAll('.tab[data-id]').forEach((el) => {
     const dx = (before.get(el.dataset.id) ?? 0) - el.getBoundingClientRect().left;
     if (Math.abs(dx) > 1) el.animate([{ transform: `translateX(${dx}px)` }, { transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.2,.8,.2,1)' });
@@ -419,7 +408,6 @@ function deleteCat(id) {
   });
 }
 
-// ---------- task list ----------
 const ICON_SUB = '<svg viewBox="0 0 24 24"><path d="M5 12l4 4 10-10"/></svg>';
 const ICON_NOTE = '<svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z M14 3v5h5 M9 13h7 M9 17h5"/></svg>';
 const ICON_X = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
@@ -484,7 +472,6 @@ function taskRow(t, i, still = false) {
     </li>`;
 }
 
-// Doing first, then To do; inside each, High → Medium → Low → none; then the order they were added.
 function sortActive(list) {
   return list
     .filter((t) => t.status !== 'done')
@@ -502,7 +489,6 @@ function rowPositions() {
   return m;
 }
 
-// FLIP: rows glide from their old spot to their new one after a re-sort.
 function glide(before) {
   document.querySelectorAll('#tasks .task').forEach((el) => {
     const top = before.get(el.dataset.id);
@@ -535,7 +521,6 @@ function renderList({ animate = false } = {}) {
   if (before) glide(before);
 }
 
-// Re-sort after a status change; a row that is about to be hidden fades out first.
 let reflowTimer;
 function reflow(id, delay = 0) {
   clearTimeout(reflowTimer);
@@ -756,7 +741,6 @@ $('#addForm').addEventListener('submit', (e) => {
   input.value = '';
 });
 
-// ---------- detail panel ----------
 let animating = Promise.resolve();
 
 async function openDetail(id) {
@@ -764,7 +748,6 @@ async function openDetail(id) {
   document.querySelectorAll('.task').forEach((el) => el.classList.toggle('selected', el.dataset.id === id));
   fillDetail();
   if (document.body.classList.contains('expanded')) {
-    // already open: quick content swap
     const d = $('#detail'); d.style.opacity = '.4';
     requestAnimationFrame(() => { d.style.opacity = ''; });
     return;
@@ -792,7 +775,7 @@ async function closeDetail() {
   animating = (async () => {
     document.body.classList.remove('open');
     await new Promise((r) => setTimeout(r, 200));
-    if (openId) { document.body.classList.add('open'); return; } // reopened meanwhile
+    if (openId) { document.body.classList.add('open'); return; }
     document.body.classList.remove('expanded');
     await api.setExpanded(false);
   })();
@@ -870,7 +853,6 @@ function renderSubs() {
     </li>`).join('');
 }
 
-// detail field bindings
 function bindText(sel, key, after) {
   const el = $(sel);
   el.addEventListener('input', () => {
@@ -890,7 +872,6 @@ const isoOf = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, 
 function setDate(v) { task(openId).date = v; persist(); renderDateTime(); updateRow(openId); }
 function setTime(v) { task(openId).time = v; persist(); renderDateTime(); updateRow(openId); }
 
-// Themed calendar popover (replaces the native date input)
 function datePicker(anchor, value, onPick) {
   const view = value ? new Date(value + 'T00:00:00') : new Date();
   view.setDate(1);
@@ -927,7 +908,6 @@ function datePicker(anchor, value, onPick) {
   showMenu(anchor, [{ custom: () => wrap }]);
 }
 
-// Themed time popover (replaces the native time input)
 const PICKER_MINUTES = [0, 15, 30, 45];
 const PICKER_HOURS_12 = [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
 const PICKER_HOURS_24 = [...Array(24).keys()];
@@ -1119,7 +1099,6 @@ subsList.addEventListener('drop', (e) => {
 $('#dClose').onclick = closeDetail;
 $('#dMore').onclick = (e) => taskMenu(openId, e.currentTarget, { offerOpenDetails: false });
 
-// ---------- menus ----------
 function closeMenu() { $('#menuLayer').innerHTML = ''; }
 
 function showMenu(anchor, items) {
@@ -1147,7 +1126,6 @@ function showMenu(anchor, items) {
 }
 document.addEventListener('mousedown', (e) => { if (!e.target.closest('.menu')) closeMenu(); });
 
-// ---------- toast ----------
 let toastTimer;
 function toast(msg, undo) {
   const el = $('#toast');
@@ -1158,7 +1136,6 @@ function toast(msg, undo) {
   toastTimer = setTimeout(() => el.classList.remove('show'), 4000);
 }
 
-// ---------- window buttons ----------
 async function setPinUI(on) { $('#btnPin').classList.toggle('on', on); $('#btnPin').title = on ? 'Unpin (stop keeping on top)' : 'Keep on top'; }
 $('#btnPin').onclick = async () => { const on = await api.togglePin(); setPinUI(on); toast(on ? '📌 Pinned — stays above other apps' : 'Unpinned — other apps can cover it'); };
 api.onPinChanged(setPinUI);
@@ -1300,7 +1277,6 @@ function clearCompleted() {
   toast(`Cleared ${removed.length} completed`, () => { S.tasks = before; persist(); renderList(); renderStats(); });
 }
 
-// ---------- keyboard ----------
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     if ($('#menuLayer').children.length) return closeMenu();
@@ -1309,7 +1285,6 @@ document.addEventListener('keydown', (e) => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'n') { e.preventDefault(); $('#addInput').focus(); }
 });
 
-// ---------- boot ----------
 function adoptData(data) {
   S = data;
   if (!cat(S.activeCat)) S.activeCat = S.categories[0].id;
@@ -1376,7 +1351,7 @@ function waitForFolder(dir) {
 }
 
 (async function init() {
-  if (!api) return; // main process will reload the window once the bridge is ready
+  if (!api) return;
   setPinUI(await api.getPin());
   let res = { status: 'error' };
   for (let i = 0; i < 6; i++) {

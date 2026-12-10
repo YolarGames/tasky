@@ -25,7 +25,6 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 input, textarea { font: inherit; color: inherit; background: none; border: 0; outline: none; }
 ::selection { background: var(--selection); }
 
-/* ---------- card ---------- */
 .card {
   position: relative;
   height: 100%;
@@ -43,7 +42,6 @@ input, textarea { font: inherit; color: inherit; background: none; border: 0; ou
 }
 @keyframes cardIn { from { opacity: 0; transform: translateY(8px) scale(.985); } }
 
-/* ---------- header ---------- */
 .header {
   height: 54px;
   flex: none;
@@ -82,7 +80,6 @@ body.mini .resize-edge { display: none; }
 #btnPin.on svg { transform: rotate(-30deg); }
 #btnMini svg, #btnClose svg, #dClose svg { fill: none; }
 
-/* ---------- tabs ---------- */
 .tabs {
   flex: none;
   min-width: 0;
@@ -121,7 +118,6 @@ body.mini .resize-edge { display: none; }
 .tab.add { padding: 0 11px; color: var(--muted); border-style: dashed; }
 .tab input { width: 90px; font-weight: 600; }
 
-/* ---------- panes ---------- */
 .panes { flex: 1; min-height: 0; display: flex; }
 body.side-left .panes { flex-direction: row-reverse; }
 
@@ -132,7 +128,6 @@ body.side-left .panes { flex-direction: row-reverse; }
   min-height: 0;
 }
 
-/* today card */
 .today {
   background: var(--panel);
   border: 1px solid var(--line-soft);
@@ -163,7 +158,6 @@ body.side-left .panes { flex-direction: row-reverse; }
 @keyframes shimmer { 60%, 100% { transform: translateX(100%); } }
 .progress-pct { font-size: 12px; font-weight: 600; color: var(--ink-2); min-width: 32px; text-align: right; font-variant-numeric: tabular-nums; }
 
-/* tasks */
 .tasks {
   list-style: none;
   flex: 1; min-height: 60px;
@@ -247,11 +241,9 @@ body.side-left .panes { flex-direction: row-reverse; }
 .empty { text-align: center; color: var(--muted); padding: 30px 10px; font-size: 13px; animation: taskIn .5s var(--ease) both; }
 .empty .big { font-size: 30px; display: block; margin-bottom: 6px; animation: bob 3s ease-in-out infinite; }
 
-/* burst particles */
 .burst { position: absolute; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px; border-radius: 50%; pointer-events: none; animation: burst .6s var(--ease) forwards; }
 @keyframes burst { from { transform: rotate(var(--a)) translateY(0) scale(1); opacity: 1; } to { transform: rotate(var(--a)) translateY(-18px) scale(.3); opacity: 0; } }
 
-/* add task */
 .add-task {
   flex: none;
   display: flex; align-items: center; gap: 10px;
@@ -269,7 +261,6 @@ body.side-left .panes { flex-direction: row-reverse; }
 .hint { font-family: var(--font); font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 5px; padding: 0 5px; opacity: 0; transition: opacity .2s; }
 .add-task:focus-within .hint { opacity: 1; }
 
-/* plant */
 .plant-card {
   flex: none;
   display: flex; align-items: center; gap: 12px;
@@ -306,7 +297,6 @@ body.side-left .panes { flex-direction: row-reverse; }
 .float-heart { position: absolute; color: var(--accent, var(--pink)); pointer-events: none; animation: floatUp 1.4s var(--ease) forwards; }
 @keyframes floatUp { to { transform: translateY(-50px) scale(1.3); opacity: 0; } }
 
-/* ---------- detail ---------- */
 .detail-col {
   width: 0; flex: none;
   overflow: hidden;
@@ -379,7 +369,6 @@ body.open .detail-col { opacity: 1; transform: none; }
 .d-notes:focus { border-color: var(--sel-line); box-shadow: 0 0 0 4px color-mix(in srgb, var(--blue) 7%, transparent); }
 .d-created { margin-top: 14px; font-size: 11.5px; }
 
-/* ---------- menus ---------- */
 .menu {
   position: fixed; z-index: 50; min-width: 180px;
   -webkit-app-region: no-drag;
@@ -411,7 +400,6 @@ body.open .detail-col { opacity: 1; transform: none; }
 .emoji-grid button { font-size: 17px; height: 32px; border-radius: 8px; transition: transform .15s var(--spring), background .15s; }
 .emoji-grid button:hover { background: var(--hover); transform: scale(1.18); }
 
-/* ---------- toast ---------- */
 .toast {
   position: fixed; left: 50%; bottom: 26px; transform: translate(-50%, 20px);
   background: var(--toast-bg); color: var(--toast-ink); padding: 8px 12px 8px 14px; border-radius: 10px; font-size: 12.5px;
@@ -421,7 +409,6 @@ body.open .detail-col { opacity: 1; transform: none; }
 .toast.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
 .toast button { color: var(--toast-action); font-weight: 600; }
 
-/* ---------- mini mode ---------- */
 body.mini .tabs, body.mini .panes { display: none; }
 body.mini .card { height: 56px; }
 body.mini .header { cursor: default; }
@@ -432,7 +419,6 @@ body.mini .mini-count { display: inline; }
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
 
-/* ---------- status ---------- */
 .status-pill {
   flex: none; display: inline-flex; align-items: center; gap: 6px;
   height: 24px; padding: 0 9px 0 8px; border-radius: 7px;
@@ -457,7 +443,6 @@ body.mini .mini-count { display: inline; }
 #dStatus:hover { background: none; }
 .done .status-pill { opacity: .8; }
 
-/* completed group */
 .done-toggle { list-style: none; margin: 8px 0 2px; animation: taskIn .35s var(--ease) both; }
 .done-toggle button {
   display: flex; align-items: center; gap: 6px; width: 100%;
@@ -472,7 +457,6 @@ body.mini .mini-count { display: inline; }
 .empty.small { padding: 18px 10px 8px; }
 .empty.small .big { font-size: 22px; }
 
-/* ---------- pickers ---------- */
 .menu:has(.cal), .menu:has(.tp) { padding: 8px; }
 .cal { width: 252px; }
 .cal-quick { display: flex; gap: 4px; margin-bottom: 8px; }

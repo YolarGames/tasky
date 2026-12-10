@@ -2,9 +2,9 @@ const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage, screen, globalShor
 const path = require('path');
 const fs = require('fs');
 
-const COLLAPSED_W = 400;   // list only (includes 10px shadow gutter each side)
-const EXPANDED_W = 780;    // list + detail
-const MINI_H = 78;         // header-only "mini" mode
+const COLLAPSED_W = 400;
+const EXPANDED_W = 780;
+const MINI_H = 78;
 const MARGIN = 16;
 
 let win = null;
@@ -16,7 +16,6 @@ let fullHeight = 680;
 let minHeight = 0;
 let resizeDrag = null;
 
-// ---------- persistence ----------
 const userFile = (name) => path.join(app.getPath('userData'), name);
 const dataDir = () => prefs.dataDir || app.getPath('userData');
 const dataFile = (name) => path.join(dataDir(), name);
@@ -29,10 +28,9 @@ function log(...args) {
     const f = userFile('tasky.log');
     if (fs.existsSync(f) && fs.statSync(f).size > 256 * 1024) fs.renameSync(f, f + '.old');
     fs.appendFileSync(f, line);
-  } catch { /* logging must never break the app */ }
+  } catch {}
 }
 
-// Retry file operations: right after Windows sign-in, antivirus / indexing can briefly lock files.
 function retry(fn, label, tries = 8) {
   for (let i = 1; ; i++) {
     try { return fn(); } catch (err) {
@@ -51,7 +49,6 @@ function writeFileSafe(file, text) {
   try {
     retry(() => fs.renameSync(file + '.tmp', file), 'rename ' + path.basename(file), 5);
   } catch {
-    // rename blocked (file locked): fall back to writing in place
     retry(() => fs.writeFileSync(file, text), 'direct write ' + path.basename(file));
     try { fs.unlinkSync(file + '.tmp'); } catch {}
   }
@@ -67,7 +64,6 @@ function loadData() {
   return res;
 }
 
-// Load tasks. Never pretends the file is missing when it merely failed to read.
 function loadDataFrom(dir) {
   const file = path.join(dir, DATA);
   const candidates = [file, file + '.tmp', path.join(dir, 'tasky.bak.json')];
@@ -80,13 +76,12 @@ function loadDataFrom(dir) {
         if (f !== file) log('load: recovered from', path.basename(f));
         return { status: 'ok', data };
       }
-    } catch { /* try the next candidate */ }
+    } catch {}
   }
   log('load: data file exists but could not be read');
   return { status: 'error' };
 }
 
-// One rolling backup per app start, plus one per day kept for a week.
 let backedUp = false;
 function backupOnce(data) {
   if (backedUp) return;
@@ -111,13 +106,10 @@ function saveData(data) {
 }
 
 let prefs = readJSON('window.json', {});
-// v2: widgets sit behind other apps by default (the pin opts back into always-on-top)
 const savePrefs = () => writeJSON('window.json', prefs);
 if (!prefs.v2) { prefs.pinned = false; prefs.v2 = true; app.whenReady().then(savePrefs); }
 
-// ---------- auto start ----------
 function loginOpts() {
-  // In dev (npm start) Windows must launch electron.exe with this folder as the argument.
   return app.isPackaged ? {} : { path: process.execPath, args: [path.resolve(__dirname)] };
 }
 function getAutoStart() {
@@ -135,7 +127,6 @@ function appIcon(size) {
   return nativeImage.createFromPath(path.join(__dirname, 'build', 'icon.png')).resize({ width: size, height: size, quality: 'best' });
 }
 
-// ---------- window ----------
 function workAreaFor(bounds) {
   return screen.getDisplayMatching(bounds).workArea;
 }
@@ -147,7 +138,6 @@ function createWindow() {
   let x = wa.x + wa.width - COLLAPSED_W - MARGIN + 10;
   let y = wa.y + MARGIN;
   if (prefs.bounds) {
-    // only restore if still on a connected screen
     const onScreen = screen.getAllDisplays().some((d) => {
       const a = d.workArea;
       return prefs.bounds.x >= a.x - 50 && prefs.bounds.x < a.x + a.width - 50 &&
@@ -183,7 +173,6 @@ function createWindow() {
   win.loadFile(path.join(__dirname, 'src', 'index.html'));
   win.once('ready-to-show', () => win.show());
 
-  // If the bridge to the main process failed to load, reload instead of running without saving.
   let reloads = 0;
   win.webContents.on('preload-error', (_e, p, err) => log('preload error:', p, err && err.message));
   win.webContents.on('render-process-gone', (_e, d) => { log('renderer gone:', d.reason); if (!app.isQuitting) win.reload(); });
@@ -205,7 +194,6 @@ function createWindow() {
 
 function rememberPosition() {
   const b = win.getBounds();
-  // always remember the position of the *collapsed* window
   const cx = expanded && expandSide === 'left' ? b.x + (EXPANDED_W - COLLAPSED_W) : b.x;
   prefs.bounds = { x: cx, y: b.y };
   savePrefs();
@@ -223,7 +211,6 @@ function toggleShow() {
   else { win.show(); win.focus(); }
 }
 
-// ---------- tray ----------
 function buildTrayMenu() {
   if (!tray) return;
   tray.setContextMenu(Menu.buildFromTemplate([
@@ -284,7 +271,6 @@ function resetPosition() {
   win.show();
 }
 
-// ---------- IPC ----------
 ipcMain.handle('data:load', () => loadData());
 ipcMain.on('data:save', (_e, data) => saveData(data));
 ipcMain.on('data:save-sync', (e, data) => { e.returnValue = saveData(data); });
@@ -299,7 +285,6 @@ ipcMain.handle('win:expand-side', () => {
 
 ipcMain.handle('win:set-expanded', (_e, on) => {
   const b = win.getBounds();
-  // update state *before* resizing so a 'moved' event during setBounds saves the right position
   if (on && !expanded) {
     const wa = workAreaFor(b);
     expandSide = b.x + EXPANDED_W <= wa.x + wa.width ? 'right' : 'left';
@@ -319,7 +304,6 @@ ipcMain.handle('win:set-mini', (_e, on) => {
   const b = win.getBounds();
   let y = b.y;
   if (!on) {
-    // growing back to full height: keep it on screen
     const wa = workAreaFor(b);
     y = Math.max(wa.y, Math.min(y, wa.y + wa.height - fullHeight));
   }
@@ -365,7 +349,6 @@ ipcMain.handle('app:set-autostart', (_e, on) => { setAutoStart(on); return getAu
 ipcMain.on('app:get-system-locale', (e) => { e.returnValue = app.getSystemLocale(); });
 ipcMain.on('app:quit', () => { app.isQuitting = true; app.quit(); });
 
-// ---------- lifecycle ----------
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
@@ -376,12 +359,10 @@ if (!app.requestSingleInstanceLock()) {
 
     log('start', app.getVersion(), app.isPackaged ? 'installed' : 'dev', process.execPath);
 
-    // first launch: turn on "start with Windows" (can be switched off from the tray / menu)
     if (!prefs.autoStartInit) {
       prefs.autoStartInit = true;
       setAutoStart(true);
     } else if (prefs.autoStart !== false && prefs.autoStartExe !== process.execPath && app.isPackaged) {
-      // moved from the dev copy to the installed app: point start-up at this exe
       setAutoStart(true);
     }
 
