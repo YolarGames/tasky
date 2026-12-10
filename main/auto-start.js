@@ -1,8 +1,6 @@
 const { app } = require('electron');
-const path = require('path');
 const { preferences, savePreferences } = require('./preferences');
-
-const PROJECT_ROOT = path.resolve(__dirname, '..');
+const { PROJECT_ROOT } = require('./project-root');
 
 function loginItemOptions() {
   return app.isPackaged ? {} : { path: process.execPath, args: [PROJECT_ROOT] };
