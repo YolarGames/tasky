@@ -165,11 +165,11 @@ function registerWidgetWindowIpc({ onPinnedChanged }) {
       expandSide = sideWithRoomToExpand(bounds);
       isExpanded = true;
       const x = expandSide === 'left' ? bounds.x - EXPANSION_WIDTH : bounds.x;
-      setBounds({ x, y: bounds.y, height: bounds.height });
+      setBounds({ x, y: bounds.y, height: fullHeight });
     } else if (!expand && isExpanded) {
       isExpanded = false;
       const x = expandSide === 'left' ? bounds.x + EXPANSION_WIDTH : bounds.x;
-      setBounds({ x, y: bounds.y, height: bounds.height });
+      setBounds({ x, y: bounds.y, height: fullHeight });
     }
     return expandSide;
   });
