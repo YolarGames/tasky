@@ -147,7 +147,7 @@ tasky is a standard three-part Electron app.
 
 **Preload (`preload.js`)** exposes a minimal `window.tasky` API over IPC; the renderer has no Node access.
 
-**Renderer (`src/app.js`)** holds the whole app state in one object, renders it with template strings, and calls `scheduleSave()` after every change. Task rows animate into their new sorted positions. When opened in a normal browser (outside Electron) it falls back to `localStorage`, which is handy for previewing UI changes.
+**Renderer (`src/app.js`)** holds the whole app state in one object, renders it with template strings, and calls `scheduleSave()` after every change. Task rows animate into their new sorted positions. When opened in a normal browser (outside Electron) it falls back to `localStorage`, which is handy for previewing UI changes: run `npm run preview`.
 
 **Data model** (`tasky.json`):
 
@@ -176,6 +176,7 @@ git clone https://github.com/YolarGames/tasky.git
 cd tasky
 npm install
 npm start           # runs the app with Electron
+npm run preview     # opens the UI in your browser (saves to localStorage)
 ```
 
 Build your own installer:

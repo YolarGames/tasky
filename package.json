@@ -6,6 +6,7 @@
   "main": "main.js",
   "scripts": {
     "start": "electron .",
+    "preview": "node scripts/preview-server.js",
     "dist": "electron-builder --win nsis"
   },
   "author": "Mykyta Ivanin",
