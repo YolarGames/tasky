@@ -1,4 +1,4 @@
-import { SCENES, getSceneIndex } from './app.js';
+import { SCENES, getSceneIndex } from './daily-scenes.js';
 import { restartAnimation, select } from './element-helpers.js';
 
 const BURST_COLORS = ['#8CC79A', '#F2A7BB', '#F6C86B', '#9CC3F0', '#5DA271', '#C5A8F0'];
