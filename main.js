@@ -1,9 +1,9 @@
 const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage, screen, globalShortcut, shell, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs');
-const { userDataPath } = require('./main/user-data-folder');
 const { log } = require('./main/activity-log');
 const { TEMP_SUFFIX, toJson, withRetries, writeFileAtomically } = require('./main/file-writing');
+const { preferences, savePreferences } = require('./main/preferences');
 
 const COLLAPSED_WIDTH = 400;
 const EXPANDED_WIDTH = 780;
@@ -26,7 +26,6 @@ const DATA_FILE_NAME = 'tasky.json';
 const BACKUP_FILE_NAME = 'tasky.bak.json';
 const BACKUPS_FOLDER_NAME = 'backups';
 const DAILY_BACKUP_PREFIX = 'tasky-';
-const PREFERENCES_FILE_NAME = 'window.json';
 
 let mainWindow = null;
 let tray = null;
@@ -40,14 +39,6 @@ let resizeDrag = null;
 const getDataFolder = () => preferences.dataDir || app.getPath('userData');
 const dataFolderPath = (fileName) => path.join(getDataFolder(), fileName);
 const isTaskData = (data) => data && Array.isArray(data.categories) && Array.isArray(data.tasks);
-
-function readUserJson(fileName, fallback) {
-  try { return JSON.parse(fs.readFileSync(userDataPath(fileName), 'utf8')); } catch { return fallback; }
-}
-
-function writeUserJson(fileName, data) {
-  writeFileAtomically(userDataPath(fileName), toJson(data));
-}
 
 function loadData() {
   const result = loadDataFrom(getDataFolder());
@@ -96,10 +87,6 @@ function saveData(data) {
   lastSavedData = data;
   try { writeFileAtomically(dataFolderPath(DATA_FILE_NAME), toJson(data)); return true; } catch { return false; }
 }
-
-let preferences = readUserJson(PREFERENCES_FILE_NAME, {});
-const savePreferences = () => writeUserJson(PREFERENCES_FILE_NAME, preferences);
-if (!preferences.v2) { preferences.pinned = false; preferences.v2 = true; app.whenReady().then(savePreferences); }
 
 function loginItemOptions() {
   return app.isPackaged ? {} : { path: process.execPath, args: [path.resolve(__dirname)] };
