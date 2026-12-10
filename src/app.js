@@ -6,6 +6,7 @@ import { escapeHtml } from './html-escaping.js';
 import { parseQuickAddText } from './quick-add-parser.js';
 import { PRIORITIES, PRIORITY_ORDER, STATUSES, STATUS_ORDER, adoptData, categoryIndex, createId, createSampleData, enableSaving, getCategory, getCurrentCategoryTasks, getTask, priorityOf, saveNow, scheduleSave, state } from './task-store.js';
 import { DAYS_PER_WEEK, HOURS_PER_DAY, HOURS_PER_HALF_DAY, MINUTES_PER_HOUR, MS_PER_DAY, MS_PER_MINUTE } from './time-units.js';
+import { showToast } from './toast.js';
 
 const PERCENT = 100;
 const CALENDAR_CELLS = 6 * DAYS_PER_WEEK;
@@ -13,7 +14,6 @@ const CALENDAR_CELLS = 6 * DAYS_PER_WEEK;
 const CLOCK_REFRESH_MS = 60_000;
 const LOAD_ATTEMPTS = 6;
 const LOAD_RETRY_BACKOFF_MS = 500;
-const TOAST_DURATION_MS = 4000;
 const TOAST_TITLE_MAX_CHARS = 28;
 const ROW_LEAVE_MS = 260;
 const DETAIL_CLOSE_MS = 200;
@@ -1107,16 +1107,6 @@ function showMenu(anchor, items) {
   menu.style.left = x + 'px'; menu.style.top = y + 'px';
 }
 document.addEventListener('mousedown', (event) => { if (!event.target.closest('.menu')) closeMenu(); });
-
-let toastTimer;
-function showToast(message, undo) {
-  const toast = select('#toast');
-  toast.innerHTML = `<span>${escapeHtml(message)}</span>${undo ? '<button>Undo</button>' : ''}`;
-  if (undo) toast.querySelector('button').onclick = () => { undo(); toast.classList.remove('show'); };
-  toast.classList.add('show');
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toast.classList.remove('show'), TOAST_DURATION_MS);
-}
 
 function renderPinButton(pinned) {
   select('#pinButton').classList.toggle('on', pinned);
