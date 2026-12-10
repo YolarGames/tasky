@@ -400,15 +400,6 @@ body.open .detail-panel { opacity: 1; transform: none; }
 .emoji-grid button { font-size: 17px; height: 32px; border-radius: 8px; transition: transform .15s var(--spring), background .15s; }
 .emoji-grid button:hover { background: var(--hover-background); transform: scale(1.18); }
 
-.toast {
-  position: fixed; left: 50%; bottom: 26px; transform: translate(-50%, 20px);
-  background: var(--toast-background); color: var(--toast-text); padding: 8px 12px 8px 14px; border-radius: 10px; font-size: 12.5px;
-  display: flex; gap: 12px; align-items: center; white-space: nowrap;
-  opacity: 0; pointer-events: none; transition: opacity .2s, transform .3s var(--spring); z-index: 60;
-}
-.toast.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
-.toast button { color: var(--toast-action); font-weight: 600; }
-
 body.mini .tabs, body.mini .panes { display: none; }
 body.mini .card { height: 56px; }
 body.mini .header { cursor: default; }

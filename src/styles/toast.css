@@ -1,0 +1,8 @@
+.toast {
+  position: fixed; left: 50%; bottom: 26px; transform: translate(-50%, 20px);
+  background: var(--toast-background); color: var(--toast-text); padding: 8px 12px 8px 14px; border-radius: 10px; font-size: 12.5px;
+  display: flex; gap: 12px; align-items: center; white-space: nowrap;
+  opacity: 0; pointer-events: none; transition: opacity .2s, transform .3s var(--spring); z-index: 60;
+}
+.toast.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+.toast button { color: var(--toast-action); font-weight: 600; }
