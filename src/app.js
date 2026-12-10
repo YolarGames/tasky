@@ -2,18 +2,12 @@ import { glideFromOffset, nextFrame, wait } from './animation-timing.js';
 import { api } from './desktop-bridge.js';
 import { fitTextareaHeight, restartAnimation, select } from './element-helpers.js';
 import { escapeHtml } from './html-escaping.js';
+import { DAYS_PER_WEEK, HOURS_PER_DAY, HOURS_PER_HALF_DAY, ISO_DATE_LENGTH, MINUTES_PER_HOUR, MS_PER_DAY, MS_PER_MINUTE } from './time-units.js';
 
 const RANDOM_ID_RADIX = 36;
 const RANDOM_ID_LENGTH = 8;
-const ISO_DATE_LENGTH = 10;
 const TIME_PART_DIGITS = 2;
-const HOURS_PER_HALF_DAY = 12;
-const HOURS_PER_DAY = 24;
-const MINUTES_PER_HOUR = 60;
-const MS_PER_MINUTE = 60_000;
-const MS_PER_DAY = 86_400_000;
 const PERCENT = 100;
-const DAYS_PER_WEEK = 7;
 const CALENDAR_CELLS = 6 * DAYS_PER_WEEK;
 
 const SAVE_DELAY_MS = 250;
