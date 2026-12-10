@@ -1,7 +1,7 @@
-import { startWithData } from './app.js';
 import { api } from './desktop-bridge.js';
 import { select } from './element-helpers.js';
 import { showMenu } from './popup-menu.js';
+import { startWithData } from './startup.js';
 import { clearCompleted, focusAddTaskInput } from './task-actions.js';
 import { closeDetail, openTaskId, renderCreated, renderDateTime } from './task-detail-panel.js';
 import { renderTaskList } from './task-list-view.js';
