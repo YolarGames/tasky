@@ -42,7 +42,7 @@ It's a **free and open-source alternative** to paid task widgets and desktop sti
 - The detail panel opens to whichever side of the widget has room
 
 **Notion-style tasks**
-- Every task has a **status** (To do, In progress, Completed), due **date** and **time**, **priority** (High, Medium, Low, None), **tags**, **subtasks**, a description and **notes**
+- Every task has a **status** (To do, In progress, Completed), due **date** and **time**, **priority** (High, Medium, Low, None), **subtasks**, a description and **notes**
 - Built-in date and time pickers; overdue dates are highlighted
 - Quick add understands times and priorities: `Gym 6pm`, `Standup at 9:30am`, `Review 17:00`, `Pay rent !high`, `Email Sam !low`
 - Right-click a task to change status or priority, duplicate it, move it to another list, or delete it
@@ -160,7 +160,7 @@ tasky is a standard three-part Electron app.
     "id": "…", "catId": "…", "title": "Finish project proposal",
     "status": "todo | progress | done", "done": false, "doneAt": null,
     "date": "2026-09-24", "time": "11:00", "priority": "high | medium | low | none",
-    "desc": "", "notes": "", "tags": ["Work"],
+    "desc": "", "notes": "",
     "subtasks": [{ "id": "…", "text": "Outline key points", "done": true }],
     "createdAt": 1727170000000
   }]

@@ -28,7 +28,6 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 const todayISO = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
 
 const EMOJIS = ['💼', '🏠', '📚', '🏡', '💪', '🎨', '🛒', '✈️', '💡', '🎯', '🌱', '💰', '🧘', '🎮', '🍳', '❤️', '🐾', '📝'];
-const TAG_COLORS = ['blue', 'purple', 'green', 'pink', 'amber', 'teal'].map((c) => [`var(--tag-${c}-bg)`, `var(--tag-${c}-ink)`]);
 const PRIORITY = {
   high: { label: 'High', color: 'var(--priority-high)' },
   medium: { label: 'Medium', color: 'var(--priority-medium)' },
@@ -50,7 +49,7 @@ function seed() {
   ];
   const t = (catId, title, time, done = false, extra = {}) => ({
     id: uid(), catId, title, time, done, date: todayISO(), desc: '', priority: 'none',
-    tags: [], subtasks: [], notes: '', createdAt: Date.now(), ...extra,
+    subtasks: [], notes: '', createdAt: Date.now(), ...extra,
   });
   return {
     version: 1,
@@ -60,7 +59,7 @@ function seed() {
       t(c[0].id, 'Reply to client emails', '09:00', true),
       t(c[0].id, 'Finish project proposal', '11:00', false, {
         desc: 'Finalize the proposal. Include timeline, scope and pricing details.',
-        priority: 'high', tags: ['Work', 'Proposal'],
+        priority: 'high',
         subtasks: [
           { id: uid(), text: 'Outline key points', done: true },
           { id: uid(), text: 'Add timeline and milestones', done: true },
@@ -113,10 +112,6 @@ function fmtDate(iso) {
   if (diff === 1) return `Tomorrow, ${md}`;
   if (diff === -1) return `Yesterday, ${md}`;
   return d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
-}
-function tagColor(name) {
-  let h = 0; for (const ch of name.toLowerCase()) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return TAG_COLORS[h % TAG_COLORS.length];
 }
 
 // Pull a time like "5pm", "at 9:30am" or "17:00" off the end of a quick-add title.
@@ -687,7 +682,7 @@ function addTask(text) {
   const { title, time, priority } = parseQuickAdd(text);
   const t = {
     id: uid(), catId: S.activeCat, title, time, status: 'todo', done: false, date: todayISO(),
-    desc: '', priority, tags: [], subtasks: [], notes: '', createdAt: Date.now(),
+    desc: '', priority, subtasks: [], notes: '', createdAt: Date.now(),
   };
   S.tasks.push(t);
   persist();
@@ -817,7 +812,6 @@ function fillDetail() {
   renderStatus();
   renderDateTime();
   renderPriority();
-  renderTags();
   renderSubs();
   renderCreated();
 }
@@ -858,22 +852,6 @@ function setPriority(id, p) {
 function renderPriority() {
   const p = task(openId).priority || 'none';
   $('#dPriority').innerHTML = `<span class="chip prio-${p}">${p === 'none' ? 'Set priority' : PRIORITY[p].label}<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></span>`;
-}
-
-function renderTags() {
-  const t = task(openId);
-  const box = $('#dTags');
-  box.querySelectorAll('.tag').forEach((el) => el.remove());
-  const input = $('#dTagInput');
-  t.tags.forEach((name, i) => {
-    const [bg, fg] = tagColor(name);
-    const el = document.createElement('span');
-    el.className = 'chip tag';
-    el.style.background = bg; el.style.color = fg;
-    el.innerHTML = `${esc(name)}<span class="x" title="Remove">×</span>`;
-    el.querySelector('.x').onclick = () => { t.tags.splice(i, 1); persist(); renderTags(); };
-    box.insertBefore(el, input);
-  });
 }
 
 function renderSubs() {
@@ -1040,20 +1018,6 @@ $('#dPriority').onclick = (e) => {
     onClick: () => setPriority(t.id, p),
   })));
 };
-
-$('#dTagInput').addEventListener('keydown', (e) => {
-  const input = e.target;
-  const t = task(openId);
-  if ((e.key === 'Enter' || e.key === ',') && input.value.trim()) {
-    e.preventDefault();
-    const v = input.value.trim().replace(/,/g, '');
-    if (!t.tags.some((x) => x.toLowerCase() === v.toLowerCase())) t.tags.push(v);
-    input.value = '';
-    persist(); renderTags();
-  } else if (e.key === 'Backspace' && !input.value && t.tags.length) {
-    t.tags.pop(); persist(); renderTags();
-  }
-});
 
 $('#dSubForm').addEventListener('submit', (e) => {
   e.preventDefault();
