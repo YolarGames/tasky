@@ -804,14 +804,18 @@ const autosizeAll = () => ['#dTitle', '#dDesc', '#dNotes'].forEach((s) => autosi
 
 function fillDetail() {
   const t = task(openId);
+
   if (!t) return;
+
   $('#dTitle').value = t.title;
   $('#dDesc').value = t.desc || '';
   $('#dNotes').value = t.notes || '';
+
   requestAnimationFrame(autosizeAll);
+  
   renderStatus();
-  renderDateTime();
   renderPriority();
+  renderDateTime();
   renderSubs();
   renderCreated();
 }
