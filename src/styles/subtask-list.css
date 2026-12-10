@@ -1,0 +1,19 @@
+.subtasks { list-style: none; }
+.subtask { position: relative; display: flex; align-items: center; gap: 11px; padding: 6px 6px; margin: 0 -6px; border-radius: 8px; animation: taskIn .3s var(--ease) both; transition: background .15s; }
+.subtask:hover { background: var(--hover-background); }
+.subtask.dragging { opacity: .35; }
+.subtask.drop-above::before, .subtask.drop-below::after {
+  content: ""; position: absolute; left: 6px; right: 6px; height: 2px; background: var(--accent); border-radius: 2px;
+}
+.subtask.drop-above::before { top: -1px; }
+.subtask.drop-below::after { bottom: -1px; }
+.subtask .checkbox { width: 18px; height: 18px; border-radius: 5px; }
+.subtask .checkbox svg { width: 11px; height: 11px; }
+.subtask-text { flex: 1; min-width: 0; line-height: 1.4; outline: none; border-radius: 4px; padding: 1px 2px; transition: color .25s; word-break: break-word; }
+.subtask-text[contenteditable] { user-select: text; }
+.subtask.done .subtask-text { color: var(--text-muted); text-decoration: line-through; }
+.subtask .delete-button { position: static; transform: none; width: 22px; height: 22px; }
+.subtask:hover .delete-button { opacity: 1; transform: none; }
+.subtask-add { display: flex; align-items: center; gap: 11px; padding: 5px 0; }
+.subtask-add .plus { width: 18px; text-align: center; font-size: 18px; }
+.subtask-add input { flex: 1; height: 26px; }
