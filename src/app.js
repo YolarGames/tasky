@@ -302,8 +302,8 @@ function renderScene(force = false) {
   const scene = SCENES[sceneIndex];
   const sceneCard = select('#sceneCard');
   sceneCard.dataset.scene = scene.name;
-  sceneCard.style.background = `linear-gradient(135deg, var(--scene-${scene.name}-from), var(--scene-${scene.name}-to))`;
-  sceneCard.style.setProperty('--ink', `var(--scene-${scene.name}-ink)`);
+  sceneCard.style.background = `linear-gradient(135deg, var(--scene-${scene.name}-gradient-start), var(--scene-${scene.name}-gradient-end))`;
+  sceneCard.style.setProperty('--text', `var(--scene-${scene.name}-text)`);
   sceneCard.style.setProperty('--accent', `var(--scene-${scene.name}-accent)`);
   select('#sceneArt').innerHTML = `<svg viewBox="0 0 60 60" aria-hidden="true">${scene.svg}</svg>`;
   select('#sceneMark').textContent = scene.mark;
