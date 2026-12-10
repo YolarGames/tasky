@@ -1,0 +1,68 @@
+import { startWithData } from './app.js';
+import { api } from './desktop-bridge.js';
+import { select } from './element-helpers.js';
+import { showMenu } from './popup-menu.js';
+import { clearCompleted, focusAddTaskInput } from './task-actions.js';
+import { closeDetail, openTaskId, renderCreated, renderDateTime } from './task-detail-panel.js';
+import { renderTaskList } from './task-list-view.js';
+import { saveNow, scheduleSave, state } from './task-store.js';
+import { createThemeMenuRow } from './theme.js';
+import { showToast } from './toast.js';
+import { renderDailyProgress } from './window-controls.js';
+
+function toggleDailyProgress() {
+  state.showDailyProgress = !state.showDailyProgress;
+  scheduleSave();
+  renderDailyProgress();
+}
+
+function toggle24HourTime() {
+  state.use24HourTime = !state.use24HourTime;
+  scheduleSave();
+  renderTaskList();
+  if (openTaskId) { renderDateTime(); renderCreated(); }
+}
+
+async function showSettingsMenu(event) {
+  const button = event.currentTarget;
+  const autoStartEnabled = await api.getAutoStart();
+  const toggleAutoStart = async () => {
+    const enabled = await api.setAutoStart(!autoStartEnabled);
+    showToast(enabled ? 'tasky will open when you start your laptop' : 'Won’t open at startup');
+  };
+  showMenu(button, [
+    { icon: '🚀', label: 'Start with Windows', checked: autoStartEnabled, onClick: toggleAutoStart },
+    ...(state ? [{ icon: '☀️', label: 'Show daily progress', checked: state.showDailyProgress, onClick: toggleDailyProgress }] : []),
+    ...(state ? [{ icon: '🕔', label: '24-hour time', checked: state.use24HourTime, onClick: toggle24HourTime }] : []),
+    ...(state ? [{ custom: createThemeMenuRow }] : []),
+    { separator: true },
+    { icon: '🧹', label: 'Clear completed in this list', onClick: clearCompleted },
+    { icon: '🗂️', label: 'Change tasks folder…', onClick: changeTasksFolder },
+    { icon: '📁', label: 'Open data & backups folder', onClick: () => api.openDataFolder() },
+    { separator: true },
+    { label: 'Quick add tips', header: true },
+    { icon: '⏰', label: '“Gym 6pm” sets a time', onClick: focusAddTaskInput },
+    { icon: '🚩', label: '“Pay rent !high” sets priority', onClick: focusAddTaskInput },
+    { separator: true },
+    { icon: '👋', label: 'Quit tasky', danger: true, onClick: () => api.quit() },
+  ]);
+}
+
+export async function changeTasksFolder() {
+  saveNow();
+  const result = await api.changeDataFolder();
+  if (result.status === 'canceled' || result.status === 'error') return;
+  const folderName = result.dir.split(/[\\/]/).filter(Boolean).pop();
+  if (result.status === 'loaded') {
+    if (openTaskId) await closeDetail();
+    startWithData(result.data);
+    showToast(`📁 Loaded tasks from “${folderName}”`);
+  } else {
+    showToast(`📁 Tasks are now saved in “${folderName}”`);
+  }
+}
+
+export function initSettingsMenu() {
+  select('#menuButton').onclick = showSettingsMenu;
+  api.onChangeFolderRequested(changeTasksFolder);
+}

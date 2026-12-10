@@ -5,15 +5,15 @@ import { api } from './desktop-bridge.js';
 import { select } from './element-helpers.js';
 import { renderGreeting } from './greeting.js';
 import { escapeHtml } from './html-escaping.js';
-import { closeMenu, initPopupMenu, showMenu } from './popup-menu.js';
+import { closeMenu, initPopupMenu } from './popup-menu.js';
 import { renderProgressSummary } from './progress-summary.js';
+import { changeTasksFolder, initSettingsMenu } from './settings-menu.js';
 import { initSubtaskList } from './subtask-list.js';
-import { clearCompleted, focusAddTaskInput, initAddTaskForm } from './task-actions.js';
-import { closeDetail, initTaskDetailPanel, openTaskId, renderCreated, renderDateTime } from './task-detail-panel.js';
+import { focusAddTaskInput, initAddTaskForm } from './task-actions.js';
+import { closeDetail, initTaskDetailPanel, openTaskId } from './task-detail-panel.js';
 import { initTaskListView, renderTaskList } from './task-list-view.js';
-import { adoptData, createSampleData, enableSaving, saveNow, scheduleSave, state } from './task-store.js';
-import { applyTheme, createThemeMenuRow, initTheme } from './theme.js';
-import { showToast } from './toast.js';
+import { adoptData, createSampleData, enableSaving, saveNow, scheduleSave } from './task-store.js';
+import { applyTheme, initTheme } from './theme.js';
 import { initWindowControls, renderDailyProgress } from './window-controls.js';
 
 const CLOCK_REFRESH_MS = 60_000;
@@ -21,59 +21,6 @@ const LOAD_ATTEMPTS = 6;
 const LOAD_RETRY_BACKOFF_MS = 500;
 const FOLDER_WAIT_MS = 120_000;
 const FOLDER_POLL_MS = 2_000;
-
-function toggleDailyProgress() {
-  state.showDailyProgress = !state.showDailyProgress;
-  scheduleSave();
-  renderDailyProgress();
-}
-
-function toggle24HourTime() {
-  state.use24HourTime = !state.use24HourTime;
-  scheduleSave();
-  renderTaskList();
-  if (openTaskId) { renderDateTime(); renderCreated(); }
-}
-
-select('#menuButton').onclick = async (event) => {
-  const button = event.currentTarget;
-  const autoStartEnabled = await api.getAutoStart();
-  const toggleAutoStart = async () => {
-    const enabled = await api.setAutoStart(!autoStartEnabled);
-    showToast(enabled ? 'tasky will open when you start your laptop' : 'Won’t open at startup');
-  };
-  showMenu(button, [
-    { icon: '🚀', label: 'Start with Windows', checked: autoStartEnabled, onClick: toggleAutoStart },
-    ...(state ? [{ icon: '☀️', label: 'Show daily progress', checked: state.showDailyProgress, onClick: toggleDailyProgress }] : []),
-    ...(state ? [{ icon: '🕔', label: '24-hour time', checked: state.use24HourTime, onClick: toggle24HourTime }] : []),
-    ...(state ? [{ custom: createThemeMenuRow }] : []),
-    { separator: true },
-    { icon: '🧹', label: 'Clear completed in this list', onClick: clearCompleted },
-    { icon: '🗂️', label: 'Change tasks folder…', onClick: changeTasksFolder },
-    { icon: '📁', label: 'Open data & backups folder', onClick: () => api.openDataFolder() },
-    { separator: true },
-    { label: 'Quick add tips', header: true },
-    { icon: '⏰', label: '“Gym 6pm” sets a time', onClick: focusAddTaskInput },
-    { icon: '🚩', label: '“Pay rent !high” sets priority', onClick: focusAddTaskInput },
-    { separator: true },
-    { icon: '👋', label: 'Quit tasky', danger: true, onClick: () => api.quit() },
-  ]);
-};
-
-async function changeTasksFolder() {
-  saveNow();
-  const result = await api.changeDataFolder();
-  if (result.status === 'canceled' || result.status === 'error') return;
-  const folderName = result.dir.split(/[\\/]/).filter(Boolean).pop();
-  if (result.status === 'loaded') {
-    if (openTaskId) await closeDetail();
-    startWithData(result.data);
-    showToast(`📁 Loaded tasks from “${folderName}”`);
-  } else {
-    showToast(`📁 Tasks are now saved in “${folderName}”`);
-  }
-}
-api.onChangeFolderRequested(changeTasksFolder);
 
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') {
@@ -94,7 +41,7 @@ function renderAll() {
 }
 
 let hasStarted = false;
-function startWithData(data) {
+export function startWithData(data) {
   clearInterval(folderWaitTimer);
   adoptData(data);
   enableSaving();
@@ -147,6 +94,7 @@ function waitForFolder(folder) {
   initCategoryTabs();
   initSubtaskList();
   initTaskDetailPanel();
+  initSettingsMenu();
   await initWindowControls();
   let result = { status: 'error' };
   for (let attempt = 0; attempt < LOAD_ATTEMPTS; attempt++) {
