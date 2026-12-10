@@ -2,6 +2,7 @@ const { app, BrowserWindow, ipcMain, Tray, Menu, nativeImage, screen, globalShor
 const path = require('path');
 const fs = require('fs');
 const { userDataPath } = require('./main/user-data-folder');
+const { log } = require('./main/activity-log');
 
 const COLLAPSED_WIDTH = 400;
 const EXPANDED_WIDTH = 780;
@@ -16,7 +17,6 @@ const RESIZE_FOLLOW_INTERVAL_MS = 16;
 const BRIDGE_RELOAD_ATTEMPTS = 5;
 const BRIDGE_RELOAD_BACKOFF_MS = 400;
 
-const LOG_MAX_BYTES = 256 * 1024;
 const FILE_RETRY_ATTEMPTS = 8;
 const READ_RETRY_ATTEMPTS = 6;
 const RENAME_RETRY_ATTEMPTS = 5;
@@ -29,7 +29,6 @@ const DATA_FILE_NAME = 'tasky.json';
 const BACKUP_FILE_NAME = 'tasky.bak.json';
 const BACKUPS_FOLDER_NAME = 'backups';
 const DAILY_BACKUP_PREFIX = 'tasky-';
-const LOG_FILE_NAME = 'tasky.log';
 const PREFERENCES_FILE_NAME = 'window.json';
 const TEMP_SUFFIX = '.tmp';
 
@@ -47,15 +46,6 @@ const dataFolderPath = (fileName) => path.join(getDataFolder(), fileName);
 const blockFor = (milliseconds) => Atomics.wait(new Int32Array(new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT)), 0, 0, milliseconds);
 const toJson = (data) => JSON.stringify(data, null, JSON_INDENT);
 const isTaskData = (data) => data && Array.isArray(data.categories) && Array.isArray(data.tasks);
-
-function log(...parts) {
-  const line = `[${new Date().toISOString()}] ${parts.join(' ')}\n`;
-  try {
-    const logFile = userDataPath(LOG_FILE_NAME);
-    if (fs.existsSync(logFile) && fs.statSync(logFile).size > LOG_MAX_BYTES) fs.renameSync(logFile, logFile + '.old');
-    fs.appendFileSync(logFile, line);
-  } catch {}
-}
 
 function withRetries(operation, label, attempts = FILE_RETRY_ATTEMPTS) {
   for (let attempt = 1; ; attempt++) {
