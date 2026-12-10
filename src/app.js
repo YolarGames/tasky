@@ -879,9 +879,9 @@ function renderSubs() {
   const done = t.subtasks.filter((s) => s.done).length;
   $('#dSubCount').textContent = `${done} / ${t.subtasks.length}`;
   $('#dSubs').innerHTML = t.subtasks.map((s) => `
-    <li class="sub ${s.done ? 'done' : ''}" data-id="${s.id}">
+    <li class="sub ${s.done ? 'done' : ''}" data-id="${s.id}" draggable="true">
       <button class="check ${s.done ? 'on' : ''}">${ICON_CHECK}</button>
-      <span class="sub-text" contenteditable="plaintext-only" spellcheck="false">${esc(s.text)}</span>
+      <span class="sub-text" spellcheck="false">${esc(s.text)}</span>
       <button class="t-del" title="Remove">${ICON_X}</button>
     </li>`).join('');
 }
@@ -1077,7 +1077,22 @@ $('#dSubs').addEventListener('click', (e) => {
   } else if (e.target.closest('.t-del')) {
     t.subtasks = t.subtasks.filter((x) => x.id !== s.id);
     persist(); renderSubs(); updateRow(openId);
+  } else if (e.target.closest('.sub-text') && !e.target.isContentEditable) {
+    startSubEdit(li, e.target.closest('.sub-text'), e);
   }
+});
+function startSubEdit(li, textEl, clickEvent) {
+  li.draggable = false;
+  textEl.contentEditable = 'plaintext-only';
+  textEl.focus();
+  const caret = document.caretRangeFromPoint(clickEvent.clientX, clickEvent.clientY);
+  getSelection().removeAllRanges();
+  getSelection().addRange(caret);
+}
+$('#dSubs').addEventListener('focusout', (e) => {
+  if (!e.target.classList.contains('sub-text')) return;
+  e.target.removeAttribute('contenteditable');
+  e.target.closest('.sub').draggable = true;
 });
 $('#dSubs').addEventListener('input', (e) => {
   const li = e.target.closest('.sub'); if (!li) return;
@@ -1087,6 +1102,48 @@ $('#dSubs').addEventListener('input', (e) => {
 });
 $('#dSubs').addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && e.target.classList.contains('sub-text')) { e.preventDefault(); e.target.blur(); }
+});
+
+let dragSubId = null;
+const subsList = $('#dSubs');
+const subIndex = (id) => task(openId).subtasks.findIndex((s) => s.id === id);
+const clearSubRowMarks = () => subsList.querySelectorAll('.drop-above, .drop-below').forEach((el) => el.classList.remove('drop-above', 'drop-below'));
+function endSubDrag() {
+  dragSubId = null;
+  clearSubRowMarks();
+  subsList.querySelectorAll('.sub.dragging').forEach((el) => el.classList.remove('dragging'));
+}
+function reorderSub(draggedId, targetId) {
+  const subs = task(openId).subtasks;
+  const goesAfter = subIndex(draggedId) < subIndex(targetId);
+  const [dragged] = subs.splice(subIndex(draggedId), 1);
+  subs.splice(subIndex(targetId) + (goesAfter ? 1 : 0), 0, dragged);
+  persist();
+  renderSubs();
+}
+
+subsList.addEventListener('dragstart', (e) => {
+  const li = e.target.closest('.sub'); if (!li) return;
+  dragSubId = li.dataset.id;
+  e.dataTransfer.effectAllowed = 'move';
+  e.dataTransfer.setData('text/plain', dragSubId);
+  li.addEventListener('dragend', endSubDrag, { once: true });
+  requestAnimationFrame(() => li.classList.add('dragging'));
+});
+subsList.addEventListener('dragover', (e) => {
+  if (!dragSubId) return;
+  clearSubRowMarks();
+  const li = e.target.closest('.sub'); if (!li || li.dataset.id === dragSubId) return;
+  e.preventDefault();
+  li.classList.add(subIndex(dragSubId) < subIndex(li.dataset.id) ? 'drop-below' : 'drop-above');
+});
+subsList.addEventListener('drop', (e) => {
+  if (!dragSubId) return;
+  e.preventDefault();
+  const draggedId = dragSubId;
+  const targetId = e.target.closest('.sub').dataset.id;
+  endSubDrag();
+  reorderSub(draggedId, targetId);
 });
 
 $('#dClose').onclick = closeDetail;
