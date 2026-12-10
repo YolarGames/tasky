@@ -1,18 +1,18 @@
 import { glideFromOffset, nextFrame, wait } from './animation-timing.js';
-import { popCheckbox, releaseFloatingHearts } from './celebration-effects.js';
-import { SCENES, getSceneIndex, initDailyScenes, renderScene } from './daily-scenes.js';
+import { popCheckbox } from './celebration-effects.js';
+import { initDailyScenes, renderScene } from './daily-scenes.js';
 import { formatDateForDisplay, formatHHMM, formatTimeForDisplay, padTimePart, parseHHMM, parseIsoDate, toIsoDate, todayIsoDate } from './date-time-format.js';
 import { api } from './desktop-bridge.js';
-import { fitTextareaHeight, restartAnimation, select } from './element-helpers.js';
+import { fitTextareaHeight, select } from './element-helpers.js';
 import { renderGreeting } from './greeting.js';
 import { escapeHtml } from './html-escaping.js';
 import { closeMenu, initPopupMenu, showMenu } from './popup-menu.js';
+import { renderProgressSummary } from './progress-summary.js';
 import { parseQuickAddText } from './quick-add-parser.js';
 import { PRIORITIES, PRIORITY_ORDER, STATUSES, STATUS_ORDER, adoptData, categoryIndex, createId, createSampleData, enableSaving, getCategory, getCurrentCategoryTasks, getTask, priorityOf, saveNow, scheduleSave, state } from './task-store.js';
 import { DAYS_PER_WEEK, HOURS_PER_DAY, HOURS_PER_HALF_DAY, MINUTES_PER_HOUR } from './time-units.js';
 import { showToast } from './toast.js';
 
-const PERCENT = 100;
 const CALENDAR_CELLS = 6 * DAYS_PER_WEEK;
 
 const CLOCK_REFRESH_MS = 60_000;
@@ -38,29 +38,6 @@ let openTaskId = null;
 window.addEventListener('beforeunload', saveNow);
 
 const getTaskRow = (id) => document.querySelector(`.task[data-id="${id}"]`);
-
-export function renderStats(celebrate = false) {
-  const categoryTasks = getCurrentCategoryTasks();
-  const completedCount = categoryTasks.filter((task) => task.done).length;
-  const percent = categoryTasks.length ? Math.round((completedCount / categoryTasks.length) * PERCENT) : 0;
-  select('#progressSummary').textContent = categoryTasks.length ? `${completedCount} of ${categoryTasks.length} tasks completed` : 'No tasks yet';
-  select('#progressFill').style.width = percent + '%';
-  select('#progressPercent').textContent = percent + '%';
-
-  const allDone = categoryTasks.length > 0 && completedCount === categoryTasks.length;
-  select('#sceneText').innerHTML = allDone ? 'All done!<br/>You bloomed today 🌸' : SCENES[getSceneIndex()].text;
-  if (celebrate && allDone) {
-    restartAnimation(select('#sceneCard'), 'grow');
-    releaseFloatingHearts();
-  }
-  document.querySelectorAll('.tab[data-id]').forEach((tab) => {
-    const openCount = state.tasks.filter((task) => task.categoryId === tab.dataset.id && !task.done).length;
-    const countElement = tab.querySelector('.count');
-    if (countElement) countElement.textContent = openCount || '';
-  });
-  const openCount = state.tasks.filter((task) => !task.done).length;
-  select('#miniCount').textContent = openCount ? `· ${openCount} left` : '· all done 🌸';
-}
 
 const EMPTY_LIST_HTML = `<li class="empty"><span class="empty-icon">🌱</span>Nothing here yet.<br/>Add your first task below.</li>`;
 
@@ -90,7 +67,7 @@ function moveCategory(id, targetIndex) {
   state.categories.splice(targetIndex, 0, category);
   scheduleSave();
   renderTabs();
-  renderStats();
+  renderProgressSummary();
   document.querySelectorAll('.tab[data-id]').forEach((tab) => {
     const offsetX = (leftBeforeMove.get(tab.dataset.id) ?? 0) - tab.getBoundingClientRect().left;
     glideFromOffset(tab, 'X', offsetX, TAB_GLIDE_MS);
@@ -167,7 +144,7 @@ function selectCategory(id) {
   closeDetail();
   renderTabs();
   renderTaskList();
-  renderStats();
+  renderProgressSummary();
 }
 
 function addCategory() {
@@ -175,7 +152,7 @@ function addCategory() {
   state.categories.push(category);
   state.activeCategoryId = category.id;
   scheduleSave();
-  renderTabs(); renderTaskList(); renderStats();
+  renderTabs(); renderTaskList(); renderProgressSummary();
   startRenamingCategory(category.id);
 }
 
@@ -189,7 +166,7 @@ function startRenamingCategory(id) {
   input.focus(); input.select();
   const finish = (keepTypedName) => {
     if (keepTypedName && input.value.trim()) category.name = input.value.trim();
-    scheduleSave(); renderTabs(); renderStats();
+    scheduleSave(); renderTabs(); renderProgressSummary();
   };
   input.onkeydown = (event) => {
     if (event.key === 'Enter') input.blur();
@@ -204,7 +181,7 @@ function createIconPicker(category) {
   container.innerHTML = `<div class="menu-label">Icon</div><div class="emoji-grid">${CATEGORY_ICONS.map((icon) => `<button>${icon}</button>`).join('')}</div>`;
   container.querySelectorAll('.emoji-grid button').forEach((button) => button.onclick = () => {
     category.icon = button.textContent;
-    scheduleSave(); renderTabs(); renderStats(); closeMenu();
+    scheduleSave(); renderTabs(); renderProgressSummary(); closeMenu();
   });
   return container;
 }
@@ -232,12 +209,12 @@ function deleteCategory(id) {
   state.tasks = state.tasks.filter((task) => task.categoryId !== id);
   if (state.activeCategoryId === id) state.activeCategoryId = state.categories[Math.max(0, index - 1)].id;
   closeDetail();
-  scheduleSave(); renderTabs(); renderTaskList(); renderStats();
+  scheduleSave(); renderTabs(); renderTaskList(); renderProgressSummary();
   showToast(`Deleted “${removedCategory.name}”`, () => {
     state.categories.splice(index, 0, removedCategory);
     state.tasks.push(...removedTasks);
     state.activeCategoryId = removedCategory.id;
-    scheduleSave(); renderTabs(); renderTaskList(); renderStats();
+    scheduleSave(); renderTabs(); renderTaskList(); renderProgressSummary();
   });
 }
 
@@ -462,7 +439,7 @@ function onStatusChanged(taskId, status, wasDone) {
     if (justCompleted) popCheckbox(getTaskRow(taskId).querySelector('.checkbox'), true);
   }
   if (openTaskId === taskId) renderDetailStatus();
-  renderStats(justCompleted);
+  renderProgressSummary(justCompleted);
   scheduleResort(taskId, status === 'done' ? RESORT_DELAY_AFTER_DONE_MS : RESORT_DELAY_AFTER_CHANGE_MS);
 }
 
@@ -477,7 +454,7 @@ function toggleTaskDone(taskId, row) {
     row.querySelector('.status-pill').outerHTML = statusPillHtml(task.status, 'swap');
   }
   if (openTaskId === taskId) renderDetailStatus();
-  renderStats(task.done);
+  renderProgressSummary(task.done);
   scheduleResort(taskId, task.done ? RESORT_DELAY_AFTER_DONE_MS : RESORT_DELAY_AFTER_UNDONE_MS);
 }
 
@@ -491,7 +468,7 @@ function addTask(text) {
   scheduleSave();
   renderTaskList({ animate: true });
   getTaskRow(task.id)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  renderStats();
+  renderProgressSummary();
 }
 
 function deleteTask(taskId) {
@@ -501,11 +478,11 @@ function deleteTask(taskId) {
   scheduleSave();
   if (openTaskId === taskId) closeDetail();
   const row = getTaskRow(taskId);
-  const rerender = () => { renderTaskList({ animate: true }); renderStats(); };
+  const rerender = () => { renderTaskList({ animate: true }); renderProgressSummary(); };
   if (row) fadeOutRow(row, rerender); else rerender();
   showToast(`Deleted “${removedTask.title.slice(0, TOAST_TITLE_MAX_CHARS)}”`, () => {
     state.tasks.splice(index, 0, removedTask);
-    scheduleSave(); renderTaskList({ animate: true }); renderStats();
+    scheduleSave(); renderTaskList({ animate: true }); renderProgressSummary();
   });
 }
 
@@ -547,7 +524,7 @@ function duplicateTask(taskId) {
   const copy = { ...structuredClone(task), id: createId(), title: task.title + ' (copy)', status: 'todo', done: false, doneAt: null, createdAt: Date.now() };
   copy.subtasks.forEach((subtask) => (subtask.id = createId()));
   state.tasks.splice(state.tasks.indexOf(task) + 1, 0, copy);
-  scheduleSave(); renderTaskList({ animate: true }); renderStats();
+  scheduleSave(); renderTaskList({ animate: true }); renderProgressSummary();
 }
 
 function moveTaskToCategory(taskId, categoryId) {
@@ -556,7 +533,7 @@ function moveTaskToCategory(taskId, categoryId) {
   moveTaskToEnd(task);
   scheduleSave();
   if (openTaskId === taskId) closeDetail();
-  renderTaskList({ animate: true }); renderStats();
+  renderTaskList({ animate: true }); renderProgressSummary();
   const category = getCategory(categoryId);
   showToast(`Moved to ${category.icon} ${category.name}`);
 }
@@ -1099,8 +1076,8 @@ function clearCompleted() {
   const tasksBefore = state.tasks.slice();
   state.tasks = state.tasks.filter((task) => !isCompletedInCurrentCategory(task));
   if (openTaskId && !getTask(openTaskId)) closeDetail();
-  scheduleSave(); renderTaskList(); renderStats();
-  showToast(`Cleared ${removedTasks.length} completed`, () => { state.tasks = tasksBefore; scheduleSave(); renderTaskList(); renderStats(); });
+  scheduleSave(); renderTaskList(); renderProgressSummary();
+  showToast(`Cleared ${removedTasks.length} completed`, () => { state.tasks = tasksBefore; scheduleSave(); renderTaskList(); renderProgressSummary(); });
 }
 
 document.addEventListener('keydown', (event) => {
@@ -1118,7 +1095,7 @@ function renderAll() {
   renderScene();
   renderTabs();
   renderTaskList();
-  renderStats();
+  renderProgressSummary();
 }
 
 let hasStarted = false;

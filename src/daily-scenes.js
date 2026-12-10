@@ -1,5 +1,5 @@
-import { renderStats } from './app.js';
 import { restartAnimation, select } from './element-helpers.js';
+import { renderProgressSummary } from './progress-summary.js';
 import { state } from './task-store.js';
 import { MS_PER_DAY, MS_PER_MINUTE } from './time-units.js';
 
@@ -63,7 +63,7 @@ export function renderScene(force = false) {
   select('#sceneArt').innerHTML = `<svg viewBox="0 0 60 60" aria-hidden="true">${scene.svg}</svg>`;
   select('#sceneMark').textContent = scene.mark;
   restartAnimation(sceneCard, 'swap');
-  if (state) renderStats();
+  if (state) renderProgressSummary();
 }
 export function initDailyScenes() {
   select('#sceneCard').addEventListener('click', () => { scenePeekOffset++; renderScene(true); });
