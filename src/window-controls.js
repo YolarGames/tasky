@@ -49,6 +49,7 @@ function measureMinHeights() {
   const sceneCard = select('#sceneCard');
   const taskList = select('#taskList');
   sceneCardSpace = sceneCard.offsetHeight + parseFloat(getComputedStyle(sceneCard).marginTop);
+  sceneCard.style.setProperty('--scene-card-height', `${sceneCard.offsetHeight}px`);
   minTaskListSpace = Math.max(MIN_VISIBLE_TASKS * TASK_ROW_HEIGHT, measureEmptyListHeight());
   minHeightWithDailyProgress = Math.ceil(window.innerHeight - taskList.offsetHeight - sceneCardSpace + minTaskListSpace);
   dailyProgressHeight = select('#dailyProgress').offsetHeight + parseFloat(getComputedStyle(taskList).marginTop);
@@ -56,7 +57,8 @@ function measureMinHeights() {
 
 function fitSceneCard() {
   const sceneCard = select('#sceneCard');
-  const listSpaceWithoutScene = select('#taskList').offsetHeight + (sceneCard.classList.contains('no-room') ? 0 : sceneCardSpace);
+  const spaceTakenByScene = sceneCard.offsetHeight + parseFloat(getComputedStyle(sceneCard).marginTop);
+  const listSpaceWithoutScene = select('#taskList').offsetHeight + spaceTakenByScene;
   sceneCard.classList.toggle('no-room', listSpaceWithoutScene - sceneCardSpace < minTaskListSpace);
 }
 
