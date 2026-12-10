@@ -1,3 +1,5 @@
+import { togglePin } from './window-controls.js';
+
 const IN_APP = navigator.userAgent.includes('Electron');
 const BROWSER_PREVIEW_STORAGE_KEY = 'tasky';
 export const api = window.tasky || (IN_APP ? null : {
