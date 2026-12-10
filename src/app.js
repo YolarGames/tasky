@@ -1,4 +1,5 @@
-import { glideFromOffset, nextFrame, wait } from './animation-timing.js';
+import { nextFrame, wait } from './animation-timing.js';
+import { initCategoryTabs, renderTabs } from './category-tabs.js';
 import { popCheckbox } from './celebration-effects.js';
 import { initDailyScenes, renderScene } from './daily-scenes.js';
 import { formatDateForDisplay, formatTimeForDisplay, todayIsoDate } from './date-time-format.js';
@@ -11,200 +12,21 @@ import { showDatePicker } from './pickers/date-picker.js';
 import { showTimePicker } from './pickers/time-picker.js';
 import { closeMenu, initPopupMenu, showMenu } from './popup-menu.js';
 import { renderProgressSummary } from './progress-summary.js';
-import { clearCompleted, focusAddTaskInput, initAddTaskForm, moveTaskToCategory } from './task-actions.js';
-import { EMPTY_LIST_HTML, ICON_CHECK, ICON_CLOSE, endTaskDrag, getDraggedTask, initTaskListView, renderTaskList, rerenderTaskRow, statusPillHtml } from './task-list-view.js';
+import { clearCompleted, focusAddTaskInput, initAddTaskForm } from './task-actions.js';
+import { EMPTY_LIST_HTML, ICON_CHECK, ICON_CLOSE, initTaskListView, renderTaskList, rerenderTaskRow, statusPillHtml } from './task-list-view.js';
 import { showPriorityMenu, showStatusMenu, showTaskMenu } from './task-menus.js';
-import { PRIORITIES, adoptData, categoryIndex, createId, createSampleData, enableSaving, getCategory, getTask, priorityOf, saveNow, scheduleSave, state } from './task-store.js';
+import { PRIORITIES, adoptData, createId, createSampleData, enableSaving, getTask, priorityOf, saveNow, scheduleSave, state } from './task-store.js';
 import { showToast } from './toast.js';
-import { refreshAfterChange, refreshTabsAfterChange } from './view-refresh.js';
 
 const CLOCK_REFRESH_MS = 60_000;
 const LOAD_ATTEMPTS = 6;
 const LOAD_RETRY_BACKOFF_MS = 500;
 const DETAIL_CLOSE_MS = 200;
 const DETAIL_SWAP_OPACITY = 0.4;
-const TAB_GLIDE_MS = 380;
-const TAB_EDGE_SCROLL_ZONE_PX = 30;
-const TAB_EDGE_SCROLL_STEP_PX = 8;
-const NEW_LIST_ICON_OFFSET = 4;
-
-const CATEGORY_ICONS = ['💼', '🏠', '📚', '🏡', '💪', '🎨', '🛒', '✈️', '💡', '🎯', '🌱', '💰', '🧘', '🎮', '🍳', '❤️', '🐾', '📝'];
 
 export let openTaskId = null;
 
 window.addEventListener('beforeunload', saveNow);
-
-export function renderTabs() {
-  const tabs = select('#tabs');
-  tabs.innerHTML = state.categories.map((category) => `
-    <button class="tab ${category.id === state.activeCategoryId ? 'active' : ''}" data-id="${category.id}" draggable="true" title="Drag to reorder · right-click for options">
-      <span class="emoji">${category.icon}</span><span class="name">${escapeHtml(category.name)}</span><span class="count"></span>
-    </button>`).join('') + `<button class="tab add" id="addCategoryTab" title="New category">+</button>`;
-
-  tabs.querySelectorAll('.tab[data-id]').forEach((tab) => {
-    tab.onclick = () => selectCategory(tab.dataset.id);
-    tab.ondblclick = () => startRenamingCategory(tab.dataset.id);
-    tab.oncontextmenu = (event) => { event.preventDefault(); showCategoryMenu(tab.dataset.id, tab); };
-  });
-  select('#addCategoryTab').onclick = addCategory;
-  tabs.querySelector('.tab.active')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
-}
-
-function moveCategory(id, targetIndex) {
-  const currentIndex = categoryIndex(id);
-  if (currentIndex < 0) return;
-  targetIndex = Math.max(0, Math.min(state.categories.length - 1, targetIndex));
-  if (currentIndex === targetIndex) return;
-  const leftBeforeMove = new Map([...document.querySelectorAll('.tab[data-id]')].map((tab) => [tab.dataset.id, tab.getBoundingClientRect().left]));
-  const [category] = state.categories.splice(currentIndex, 1);
-  state.categories.splice(targetIndex, 0, category);
-  refreshTabsAfterChange();
-  document.querySelectorAll('.tab[data-id]').forEach((tab) => {
-    const offsetX = (leftBeforeMove.get(tab.dataset.id) ?? 0) - tab.getBoundingClientRect().left;
-    glideFromOffset(tab, 'X', offsetX, TAB_GLIDE_MS);
-  });
-}
-
-let draggedCategoryId = null;
-const tabsElement = select('#tabs');
-const clearTabDropMarks = () => tabsElement.querySelectorAll('.tab').forEach((tab) => tab.classList.remove('drop-before', 'drop-after', 'dragging'));
-export const clearTabDropIntoMarks = () => tabsElement.querySelectorAll('.tab.drop-into').forEach((tab) => tab.classList.remove('drop-into'));
-const isInRightHalf = (event, element) => { const rect = element.getBoundingClientRect(); return event.clientX >= rect.left + rect.width / 2; };
-tabsElement.addEventListener('dragstart', (event) => {
-  const tab = event.target.closest('.tab[data-id]'); if (!tab) return;
-  draggedCategoryId = tab.dataset.id;
-  event.dataTransfer.effectAllowed = 'move';
-  event.dataTransfer.setData('text/plain', draggedCategoryId);
-  requestAnimationFrame(() => tab.classList.add('dragging'));
-});
-function scrollTabsNearEdges(event) {
-  const tabsRect = tabsElement.getBoundingClientRect();
-  if (event.clientX < tabsRect.left + TAB_EDGE_SCROLL_ZONE_PX) tabsElement.scrollLeft -= TAB_EDGE_SCROLL_STEP_PX;
-  if (event.clientX > tabsRect.right - TAB_EDGE_SCROLL_ZONE_PX) tabsElement.scrollLeft += TAB_EDGE_SCROLL_STEP_PX;
-}
-const findTaskDropTab = (event) => {
-  const tab = event.target.closest('.tab[data-id]');
-  return tab && tab.dataset.id !== getDraggedTask().categoryId ? tab : null;
-};
-tabsElement.addEventListener('dragover', (event) => {
-  if (getDraggedTask()) {
-    scrollTabsNearEdges(event);
-    clearTabDropIntoMarks();
-    const tab = findTaskDropTab(event); if (!tab) return;
-    event.preventDefault();
-    tab.classList.add('drop-into');
-    return;
-  }
-  if (!draggedCategoryId) return;
-  event.preventDefault();
-  const tab = event.target.closest('.tab[data-id]');
-  tabsElement.querySelectorAll('.tab').forEach((otherTab) => otherTab.classList.remove('drop-before', 'drop-after'));
-  if (!tab || tab.dataset.id === draggedCategoryId) return;
-  tab.classList.add(isInRightHalf(event, tab) ? 'drop-after' : 'drop-before');
-  scrollTabsNearEdges(event);
-});
-tabsElement.addEventListener('dragleave', (event) => {
-  if (getDraggedTask() && !tabsElement.contains(event.relatedTarget)) clearTabDropIntoMarks();
-});
-tabsElement.addEventListener('drop', (event) => {
-  if (getDraggedTask()) {
-    event.preventDefault();
-    const taskId = getDraggedTask().id;
-    const categoryId = findTaskDropTab(event).dataset.id;
-    endTaskDrag();
-    moveTaskToCategory(taskId, categoryId);
-    return;
-  }
-  if (!draggedCategoryId) return;
-  event.preventDefault();
-  const targetTab = event.target.closest('.tab[data-id]');
-  const movedId = draggedCategoryId;
-  clearTabDropMarks();
-  draggedCategoryId = null;
-  if (!targetTab || targetTab.dataset.id === movedId) return;
-  const otherCategories = state.categories.filter((category) => category.id !== movedId);
-  const targetIndex = otherCategories.findIndex((category) => category.id === targetTab.dataset.id) + (isInRightHalf(event, targetTab) ? 1 : 0);
-  moveCategory(movedId, targetIndex);
-});
-tabsElement.addEventListener('dragend', () => { draggedCategoryId = null; clearTabDropMarks(); });
-
-function selectCategory(id) {
-  if (state.activeCategoryId === id) return;
-  state.activeCategoryId = id;
-  closeDetail();
-  refreshAfterChange({ tabs: true });
-}
-
-function addCategory() {
-  const category = { id: createId(), name: 'New list', icon: CATEGORY_ICONS[(state.categories.length + NEW_LIST_ICON_OFFSET) % CATEGORY_ICONS.length] };
-  state.categories.push(category);
-  state.activeCategoryId = category.id;
-  refreshAfterChange({ tabs: true });
-  startRenamingCategory(category.id);
-}
-
-function startRenamingCategory(id) {
-  const nameElement = document.querySelector(`.tab[data-id="${id}"] .name`);
-  if (!nameElement) return;
-  const category = getCategory(id);
-  const input = document.createElement('input');
-  input.value = category.name;
-  nameElement.replaceWith(input);
-  input.focus(); input.select();
-  const finish = (keepTypedName) => {
-    if (keepTypedName && input.value.trim()) category.name = input.value.trim();
-    refreshTabsAfterChange();
-  };
-  input.onkeydown = (event) => {
-    if (event.key === 'Enter') input.blur();
-    if (event.key === 'Escape') { input.onblur = null; finish(false); }
-  };
-  input.onblur = () => finish(true);
-  input.onclick = (event) => event.stopPropagation();
-}
-
-function createIconPicker(category) {
-  const container = document.createElement('div');
-  container.innerHTML = `<div class="menu-label">Icon</div><div class="emoji-grid">${CATEGORY_ICONS.map((icon) => `<button>${icon}</button>`).join('')}</div>`;
-  container.querySelectorAll('.emoji-grid button').forEach((button) => button.onclick = () => {
-    category.icon = button.textContent;
-    refreshTabsAfterChange();
-    closeMenu();
-  });
-  return container;
-}
-
-function showCategoryMenu(id, anchor) {
-  const category = getCategory(id);
-  const isFirst = state.categories[0].id === id;
-  const isLast = state.categories[state.categories.length - 1].id === id;
-  showMenu(anchor, [
-    { icon: '✏️', label: 'Rename', onClick: () => startRenamingCategory(id) },
-    { icon: '⬅️', label: 'Move left', disabled: isFirst, onClick: () => moveCategory(id, categoryIndex(id) - 1) },
-    { icon: '➡️', label: 'Move right', disabled: isLast, onClick: () => moveCategory(id, categoryIndex(id) + 1) },
-    { custom: () => createIconPicker(category) },
-    { separator: true },
-    { icon: '🗑️', label: 'Delete list', danger: true, disabled: state.categories.length <= 1, onClick: () => deleteCategory(id) },
-  ]);
-}
-
-function deleteCategory(id) {
-  if (state.categories.length <= 1) return;
-  const index = categoryIndex(id);
-  const removedCategory = state.categories[index];
-  const removedTasks = state.tasks.filter((task) => task.categoryId === id);
-  state.categories.splice(index, 1);
-  state.tasks = state.tasks.filter((task) => task.categoryId !== id);
-  if (state.activeCategoryId === id) state.activeCategoryId = state.categories[Math.max(0, index - 1)].id;
-  closeDetail();
-  refreshAfterChange({ tabs: true });
-  showToast(`Deleted “${removedCategory.name}”`, () => {
-    state.categories.splice(index, 0, removedCategory);
-    state.tasks.push(...removedTasks);
-    state.activeCategoryId = removedCategory.id;
-    refreshAfterChange({ tabs: true });
-  });
-}
 
 let detailAnimation = Promise.resolve();
 
@@ -612,6 +434,7 @@ function waitForFolder(folder) {
   initDailyScenes();
   initTaskListView();
   initAddTaskForm();
+  initCategoryTabs();
   enableSubtaskRowReordering();
   renderPinButton(await api.isPinned());
   let result = { status: 'error' };

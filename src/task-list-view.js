@@ -1,5 +1,6 @@
 import { glideFromOffset } from './animation-timing.js';
-import { clearTabDropIntoMarks, closeDetail, openDetail, openTaskId } from './app.js';
+import { closeDetail, openDetail, openTaskId } from './app.js';
+import { clearTabDropIntoMarks } from './category-tabs.js';
 import { formatDateForDisplay, formatTimeForDisplay, todayIsoDate } from './date-time-format.js';
 import { select } from './element-helpers.js';
 import { escapeHtml } from './html-escaping.js';
