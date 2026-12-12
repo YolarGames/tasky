@@ -6,7 +6,7 @@ import { renderProgressSummary } from './progress-summary.js';
 import { parseQuickAddText } from './quick-add-parser.js';
 import { closeDetail, openTaskId, renderDetailPriority, renderDetailStatus } from './task-detail-panel.js';
 import { fadeOutRow, getTaskRow, renderTaskList, rerenderTaskRow, scheduleResort, statusPillHtml } from './task-list-view.js';
-import { createId, getCategory, getTask, scheduleSave, state } from './task-store.js';
+import { createId, getCategory, getTask, idBeforeIndex, lastIdOf, recordChange, state } from './task-store.js';
 import { showToast } from './toast.js';
 import { refreshAfterChange } from './view-refresh.js';
 
@@ -15,21 +15,19 @@ const RESORT_DELAY_AFTER_DONE_MS = 650;
 const RESORT_DELAY_AFTER_UNDONE_MS = 200;
 const RESORT_DELAY_AFTER_CHANGE_MS = 150;
 function moveTaskToEnd(task) {
-  state.tasks.splice(state.tasks.indexOf(task), 1);
-  state.tasks.push(task);
+  if (lastIdOf(state.tasks) === task.id) return;
+  recordChange({ type: 'taskMoved', taskId: task.id, afterTaskId: lastIdOf(state.tasks) });
 }
 function setTaskStatus(task, status) {
   if (task.status === status) return;
-  task.status = status;
-  task.done = status === 'done';
-  task.doneAt = task.done ? Date.now() : null;
+  const done = status === 'done';
+  recordChange({ type: 'taskUpdated', taskId: task.id, fields: { status, done, doneAt: done ? Date.now() : null } });
   moveTaskToEnd(task);
 }
 export function changeTaskStatus(taskId, status) {
   const task = getTask(taskId);
   const wasDone = task.status === 'done';
   setTaskStatus(task, status);
-  scheduleSave();
   onStatusChanged(taskId, status, wasDone);
 }
 function onStatusChanged(taskId, status, wasDone) {
@@ -45,7 +43,6 @@ function onStatusChanged(taskId, status, wasDone) {
 export function toggleTaskDone(taskId, row) {
   const task = getTask(taskId);
   setTaskStatus(task, task.status === 'done' ? 'todo' : 'done');
-  scheduleSave();
   row = row || getTaskRow(taskId);
   if (row) {
     row.classList.toggle('done', task.done);
@@ -62,21 +59,22 @@ function addTask(text) {
     id: createId(), categoryId: settings.activeCategoryId, title, time, status: 'todo', done: false, date: todayIsoDate(),
     description: '', priority, subtasks: [], notes: '', createdAt: Date.now(),
   };
-  state.tasks.push(task);
+  recordChange({ type: 'taskAdded', task, afterTaskId: lastIdOf(state.tasks) });
   refreshAfterChange({ animateList: true });
   getTaskRow(task.id)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 export function deleteTask(taskId) {
   const index = state.tasks.findIndex((task) => task.id === taskId);
   if (index < 0) return;
-  const [removedTask] = state.tasks.splice(index, 1);
-  scheduleSave();
+  const removedTask = state.tasks[index];
+  const afterTaskId = idBeforeIndex(state.tasks, index);
+  recordChange({ type: 'taskDeleted', taskId });
   if (openTaskId === taskId) closeDetail();
   const row = getTaskRow(taskId);
   const rerender = () => { renderTaskList({ animate: true }); renderProgressSummary(); };
   if (row) fadeOutRow(row, rerender); else rerender();
   showToast(`Deleted “${removedTask.title.slice(0, TOAST_TITLE_MAX_CHARS)}”`, () => {
-    state.tasks.splice(index, 0, removedTask);
+    recordChange({ type: 'taskAdded', task: removedTask, afterTaskId });
     refreshAfterChange({ animateList: true });
   });
 }
@@ -84,12 +82,12 @@ export function duplicateTask(taskId) {
   const task = getTask(taskId);
   const copy = { ...structuredClone(task), id: createId(), title: task.title + ' (copy)', status: 'todo', done: false, doneAt: null, createdAt: Date.now() };
   copy.subtasks.forEach((subtask) => (subtask.id = createId()));
-  state.tasks.splice(state.tasks.indexOf(task) + 1, 0, copy);
+  recordChange({ type: 'taskAdded', task: copy, afterTaskId: task.id });
   refreshAfterChange({ animateList: true });
 }
 export function moveTaskToCategory(taskId, categoryId) {
   const task = getTask(taskId);
-  task.categoryId = categoryId;
+  recordChange({ type: 'taskUpdated', taskId, fields: { categoryId } });
   moveTaskToEnd(task);
   if (openTaskId === taskId) closeDetail();
   refreshAfterChange({ animateList: true });
@@ -99,8 +97,7 @@ export function moveTaskToCategory(taskId, categoryId) {
 export function setTaskPriority(taskId, priority) {
   const task = getTask(taskId);
   if (!task || task.priority === priority) return;
-  task.priority = priority;
-  scheduleSave();
+  recordChange({ type: 'taskUpdated', taskId, fields: { priority } });
   if (openTaskId === taskId) renderDetailPriority();
   rerenderTaskRow(taskId);
   scheduleResort(taskId, RESORT_DELAY_AFTER_CHANGE_MS);
@@ -110,10 +107,13 @@ export function clearCompleted() {
   const removedTasks = state.tasks.filter(isCompletedInCurrentCategory);
   if (!removedTasks.length) return showToast('Nothing to clear ✨');
   const tasksBefore = state.tasks.slice();
-  state.tasks = state.tasks.filter((task) => !isCompletedInCurrentCategory(task));
+  removedTasks.forEach((task) => recordChange({ type: 'taskDeleted', taskId: task.id }));
   if (openTaskId && !getTask(openTaskId)) closeDetail();
   refreshAfterChange();
-  showToast(`Cleared ${removedTasks.length} completed`, () => { state.tasks = tasksBefore; refreshAfterChange(); });
+  showToast(`Cleared ${removedTasks.length} completed`, () => {
+    removedTasks.forEach((task) => recordChange({ type: 'taskAdded', task, afterTaskId: idBeforeIndex(tasksBefore, tasksBefore.indexOf(task)) }));
+    refreshAfterChange();
+  });
 }
 export const focusAddTaskInput = () => select('#addTaskInput').focus();
 

@@ -1,6 +1,7 @@
 import { todayIsoDate } from './date-time-format.js';
 import { api } from './desktop-bridge.js';
 import { saveSettings, settings } from './machine-settings.js';
+import { applyChange, recordRestoreSnapshots } from './task-changes.js';
 
 const RANDOM_ID_RADIX = 36;
 const RANDOM_ID_LENGTH = 8;
@@ -67,6 +68,13 @@ export function saveNow() {
   clearTimeout(saveTimer);
   if (state && savingEnabled) (api.saveSync || api.save)(state);
 }
+export function recordChange(change) {
+  applyChange(state, change);
+  recordRestoreSnapshots(state, change);
+  scheduleSave();
+}
+export const lastIdOf = (items) => items.at(-1)?.id ?? null;
+export const idBeforeIndex = (items, index) => items[index - 1]?.id ?? null;
 export const getCategory = (id) => state.categories.find((category) => category.id === id);
 export const getTask = (id) => state.tasks.find((task) => task.id === id);
 export const getCurrentCategoryTasks = () => state.tasks.filter((task) => task.categoryId === settings.activeCategoryId);

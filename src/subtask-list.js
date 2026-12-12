@@ -4,12 +4,11 @@ import { escapeHtml } from './html-escaping.js';
 import { enableRowReordering } from './list-reordering.js';
 import { openTaskId } from './task-detail-panel.js';
 import { ICON_CHECK, ICON_CLOSE, rerenderTaskRow } from './task-list-view.js';
-import { createId, getTask, scheduleSave } from './task-store.js';
+import { createId, getTask, lastIdOf, recordChange } from './task-store.js';
 
 const subtaskCountText = (task) => `${task.subtasks.filter((subtask) => subtask.done).length} / ${task.subtasks.length}`;
 
 function refreshSubtasksAfterChange() {
-  scheduleSave();
   renderSubtasks();
   rerenderTaskRow(openTaskId);
 }
@@ -43,7 +42,10 @@ function enableSubtaskRowReordering() {
     rowSelector: '.subtask',
     getItems: () => getTask(openTaskId).subtasks,
     findItem: getOpenTaskSubtask,
-    onReorder: () => { scheduleSave(); renderSubtasks(); },
+    onReorder: (subtask, subtaskToFollow) => {
+      recordChange({ type: 'subtaskMoved', taskId: openTaskId, subtaskId: subtask.id, afterSubtaskId: subtaskToFollow?.id ?? null });
+      renderSubtasks();
+    },
   });
 }
 
@@ -52,7 +54,8 @@ export function initSubtaskList() {
     event.preventDefault();
     const input = select('#detailSubtaskInput');
     const text = input.value.trim(); if (!text) return;
-    getTask(openTaskId).subtasks.push({ id: createId(), text, done: false });
+    const subtask = { id: createId(), text, done: false };
+    recordChange({ type: 'subtaskAdded', taskId: openTaskId, subtask, afterSubtaskId: lastIdOf(getTask(openTaskId).subtasks) });
     input.value = '';
     fitTextareaHeight(input);
     refreshSubtasksAfterChange();
@@ -72,15 +75,15 @@ export function initSubtaskList() {
     const task = getTask(openTaskId);
     const subtask = getOpenTaskSubtask(row.dataset.id);
     if (event.target.closest('.checkbox')) {
-      subtask.done = !subtask.done;
+      recordChange({ type: 'subtaskUpdated', taskId: openTaskId, subtaskId: subtask.id, fields: { done: !subtask.done } });
       row.classList.toggle('done', subtask.done);
       const checkbox = row.querySelector('.checkbox');
       checkbox.classList.toggle('on', subtask.done);
       popCheckbox(checkbox, subtask.done);
       select('#detailSubtaskCount').textContent = subtaskCountText(task);
-      scheduleSave(); rerenderTaskRow(openTaskId);
+      rerenderTaskRow(openTaskId);
     } else if (event.target.closest('.delete-button')) {
-      task.subtasks = task.subtasks.filter((other) => other.id !== subtask.id);
+      recordChange({ type: 'subtaskDeleted', taskId: openTaskId, subtaskId: subtask.id });
       refreshSubtasksAfterChange();
     } else if (event.target.closest('.subtask-text') && !event.target.isContentEditable) {
       startEditingSubtask(row, event.target.closest('.subtask-text'), event);
@@ -93,8 +96,7 @@ export function initSubtaskList() {
   });
   subtaskListElement.addEventListener('input', (event) => {
     const row = event.target.closest('.subtask'); if (!row) return;
-    getOpenTaskSubtask(row.dataset.id).text = event.target.textContent;
-    scheduleSave();
+    recordChange({ type: 'subtaskUpdated', taskId: openTaskId, subtaskId: row.dataset.id, fields: { text: event.target.textContent } });
   });
   subtaskListElement.addEventListener('keydown', (event) => {
     if (event.key === 'Enter' && event.target.classList.contains('subtask-text')) { event.preventDefault(); event.target.blur(); }

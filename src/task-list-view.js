@@ -8,7 +8,7 @@ import { saveSettings, settings } from './machine-settings.js';
 import { deleteTask, toggleTaskDone } from './task-actions.js';
 import { closeDetail, openDetail, openTaskId } from './task-detail-panel.js';
 import { showStatusMenu, showTaskMenu } from './task-menus.js';
-import { PRIORITIES, STATUSES, getCurrentCategoryTasks, getTask, priorityOf, state } from './task-store.js';
+import { PRIORITIES, STATUSES, getCurrentCategoryTasks, getTask, priorityOf, recordChange, state } from './task-store.js';
 import { refreshAfterChange } from './view-refresh.js';
 
 export const getTaskRow = (id) => document.querySelector(`.task[data-id="${id}"]`);
@@ -129,7 +129,10 @@ function enableTaskRowReordering() {
     getItems: () => state.tasks,
     findItem: getTask,
     canReorder: canReorderOnto,
-    onReorder: () => refreshAfterChange({ animateList: true }),
+    onReorder: (task, taskToFollow) => {
+      recordChange({ type: 'taskMoved', taskId: task.id, afterTaskId: taskToFollow?.id ?? null });
+      refreshAfterChange({ animateList: true });
+    },
     onDragEnd: clearTabDropIntoMarks,
   });
 }

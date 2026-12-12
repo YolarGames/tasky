@@ -8,7 +8,7 @@ import { showTimePicker } from './pickers/time-picker.js';
 import { renderSubtasks } from './subtask-list.js';
 import { rerenderTaskRow, statusPillHtml } from './task-list-view.js';
 import { showPriorityMenu, showStatusMenu, showTaskMenu } from './task-menus.js';
-import { PRIORITIES, getTask, priorityOf, scheduleSave } from './task-store.js';
+import { PRIORITIES, getTask, priorityOf, recordChange } from './task-store.js';
 
 const DETAIL_CLOSE_MS = 200;
 const DETAIL_SWAP_OPACITY = 0.4;
@@ -109,16 +109,15 @@ function bindDetailTextField(selector, field) {
   const textarea = select(selector);
   textarea.addEventListener('input', () => {
     const task = getTask(openTaskId); if (!task) return;
-    task[field] = field === 'title' ? textarea.value.replace(/\n/g, ' ') : textarea.value;
+    const text = field === 'title' ? textarea.value.replace(/\n/g, ' ') : textarea.value;
+    recordChange({ type: 'taskUpdated', taskId: openTaskId, fields: { [field]: text } });
     fitTextareaHeight(textarea);
-    scheduleSave();
     rerenderTaskRow(openTaskId);
   });
 }
 
-function updateOpenTaskSchedule(changes) {
-  Object.assign(getTask(openTaskId), changes);
-  scheduleSave();
+function updateOpenTaskSchedule(fields) {
+  recordChange({ type: 'taskUpdated', taskId: openTaskId, fields });
   renderDateTime();
   rerenderTaskRow(openTaskId);
 }

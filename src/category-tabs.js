@@ -7,7 +7,7 @@ import { renderProgressSummary } from './progress-summary.js';
 import { moveTaskToCategory } from './task-actions.js';
 import { closeDetail } from './task-detail-panel.js';
 import { endTaskDrag, getDraggedTask, renderTaskList } from './task-list-view.js';
-import { categoryIndex, createId, getCategory, scheduleSave, state } from './task-store.js';
+import { categoryIndex, createId, getCategory, idBeforeIndex, lastIdOf, recordChange, state } from './task-store.js';
 import { showToast } from './toast.js';
 import { refreshAfterChange } from './view-refresh.js';
 
@@ -38,8 +38,8 @@ function moveCategory(id, targetIndex) {
   targetIndex = Math.max(0, Math.min(state.categories.length - 1, targetIndex));
   if (currentIndex === targetIndex) return;
   const leftBeforeMove = new Map([...document.querySelectorAll('.tab[data-id]')].map((tab) => [tab.dataset.id, tab.getBoundingClientRect().left]));
-  const [category] = state.categories.splice(currentIndex, 1);
-  state.categories.splice(targetIndex, 0, category);
+  const otherCategories = state.categories.filter((category) => category.id !== id);
+  recordChange({ type: 'categoryMoved', categoryId: id, afterCategoryId: idBeforeIndex(otherCategories, targetIndex) });
   refreshTabsAfterChange();
   document.querySelectorAll('.tab[data-id]').forEach((tab) => {
     const offsetX = (leftBeforeMove.get(tab.dataset.id) ?? 0) - tab.getBoundingClientRect().left;
@@ -122,7 +122,7 @@ function selectCategory(id) {
 }
 function addCategory() {
   const category = { id: createId(), name: 'New list', icon: CATEGORY_ICONS[(state.categories.length + NEW_LIST_ICON_OFFSET) % CATEGORY_ICONS.length] };
-  state.categories.push(category);
+  recordChange({ type: 'categoryAdded', category, afterCategoryId: lastIdOf(state.categories) });
   settings.activeCategoryId = category.id;
   saveSettings();
   refreshAfterChange({ tabs: true });
@@ -137,7 +137,8 @@ function startRenamingCategory(id) {
   nameElement.replaceWith(input);
   input.focus(); input.select();
   const finish = (keepTypedName) => {
-    if (keepTypedName && input.value.trim()) category.name = input.value.trim();
+    const typedName = input.value.trim();
+    if (keepTypedName && typedName && typedName !== category.name) recordChange({ type: 'categoryUpdated', categoryId: id, fields: { name: typedName } });
     refreshTabsAfterChange();
   };
   input.onkeydown = (event) => {
@@ -151,7 +152,7 @@ function createIconPicker(category) {
   const container = document.createElement('div');
   container.innerHTML = `<div class="menu-label">Icon</div><div class="emoji-grid">${CATEGORY_ICONS.map((icon) => `<button>${icon}</button>`).join('')}</div>`;
   container.querySelectorAll('.emoji-grid button').forEach((button) => button.onclick = () => {
-    category.icon = button.textContent;
+    recordChange({ type: 'categoryUpdated', categoryId: category.id, fields: { icon: button.textContent } });
     refreshTabsAfterChange();
     closeMenu();
   });
@@ -175,21 +176,20 @@ function deleteCategory(id) {
   const index = categoryIndex(id);
   const removedCategory = state.categories[index];
   const removedTasks = state.tasks.filter((task) => task.categoryId === id);
-  state.categories.splice(index, 1);
-  state.tasks = state.tasks.filter((task) => task.categoryId !== id);
+  const afterCategoryId = idBeforeIndex(state.categories, index);
+  recordChange({ type: 'categoryDeleted', categoryId: id });
   if (settings.activeCategoryId === id) { settings.activeCategoryId = state.categories[Math.max(0, index - 1)].id; saveSettings(); }
   closeDetail();
   refreshAfterChange({ tabs: true });
   showToast(`Deleted “${removedCategory.name}”`, () => {
-    state.categories.splice(index, 0, removedCategory);
-    state.tasks.push(...removedTasks);
+    recordChange({ type: 'categoryAdded', category: removedCategory, afterCategoryId });
+    removedTasks.forEach((task) => recordChange({ type: 'taskAdded', task, afterTaskId: lastIdOf(state.tasks) }));
     settings.activeCategoryId = removedCategory.id;
     saveSettings();
     refreshAfterChange({ tabs: true });
   });
 }
 function refreshTabsAfterChange() {
-  scheduleSave();
   renderTabs();
   renderProgressSummary();
 }

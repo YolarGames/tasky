@@ -1,10 +1,10 @@
 const clearRowDropMarks = (list) => list.querySelectorAll('.drop-above, .drop-below').forEach((row) => row.classList.remove('drop-above', 'drop-below'));
 const isBefore = (items, first, second) => items.indexOf(first) < items.indexOf(second);
 
-function moveItemNextTo(items, item, target) {
-  const goesAfter = isBefore(items, item, target);
-  items.splice(items.indexOf(item), 1);
-  items.splice(items.indexOf(target) + (goesAfter ? 1 : 0), 0, item);
+function findItemToFollow(items, item, target) {
+  if (isBefore(items, item, target)) return target;
+  const itemsWithoutMoved = items.filter((other) => other !== item);
+  return itemsWithoutMoved[itemsWithoutMoved.indexOf(target) - 1] ?? null;
 }
 
 export function enableRowReordering({ list, rowSelector, getItems, findItem, canReorder = (dragged, target) => dragged !== target, onReorder, onDragEnd = () => {} }) {
@@ -38,8 +38,7 @@ export function enableRowReordering({ list, rowSelector, getItems, findItem, can
     const dragged = draggedItem;
     const target = findItem(event.target.closest(rowSelector).dataset.id);
     endDrag();
-    moveItemNextTo(getItems(), dragged, target);
-    onReorder();
+    onReorder(dragged, findItemToFollow(getItems(), dragged, target));
   });
   return { getDraggedItem: () => draggedItem, endDrag };
 }
