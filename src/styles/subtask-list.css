@@ -3,8 +3,9 @@
 .subtask:hover { background: var(--hover-background); }
 .subtask.dragging { opacity: .35; }
 .subtask.drop-before::before, .subtask.drop-after::after {
-  content: ""; position: absolute; left: 6px; right: 6px; height: 2px; background: var(--green); border-radius: 2px;
-  animation: pop .25s var(--spring);
+  --drop-line-inset: 6px;
+  content: ""; position: absolute; left: var(--drop-line-inset); right: var(--drop-line-inset); height: 2px; background: var(--green); border-radius: 2px;
+  animation: horizontal-drop-line-pop .25s var(--spring);
 }
 .subtask.drop-before::before { top: -1px; }
 .subtask.drop-after::after { bottom: -1px; }

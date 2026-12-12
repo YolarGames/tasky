@@ -1,7 +1,7 @@
 .task-list {
   list-style: none;
   flex: 1; min-height: 60px;
-  overflow-y: auto;
+  overflow-y: auto; overflow-x: hidden;
   margin: 10px -6px 0; padding: 0 6px 4px;
 }
 .daily-progress[hidden] + .task-list { margin-top: 0; }
@@ -24,8 +24,16 @@
 @keyframes taskOut { to { opacity: 0; transform: translateX(24px); height: 0; padding-top: 0; padding-bottom: 0; margin: 0; } }
 .task.dragging { opacity: .35; }
 .task.drop-before::before, .task.drop-after::after {
-  content: ""; position: absolute; left: 12px; right: 12px; height: 2px; background: var(--green); border-radius: 2px;
-  animation: pop .25s var(--spring);
+  --drop-line-inset: 12px;
+  content: ""; position: absolute; left: var(--drop-line-inset); right: var(--drop-line-inset); height: 2px; background: var(--green); border-radius: 2px;
+  animation: horizontal-drop-line-pop .25s var(--spring);
+}
+@keyframes horizontal-drop-line-pop {
+  40% {
+    left: calc(var(--drop-line-inset) - var(--drop-line-end-stretch));
+    right: calc(var(--drop-line-inset) - var(--drop-line-end-stretch));
+    transform: scaleY(var(--pop-scale));
+  }
 }
 .task.drop-before::before { top: -1px; }
 .task.drop-after::after { bottom: -1px; }
@@ -44,7 +52,7 @@
 .done > .checkbox, .checkbox.on { background: var(--green); border-color: var(--green); }
 .done > .checkbox svg, .checkbox.on svg { stroke-dashoffset: 0; }
 .checkbox.pop { animation: pop .4s var(--spring); }
-@keyframes pop { 40% { transform: scale(1.3); } }
+@keyframes pop { 40% { transform: scale(var(--pop-scale)); } }
 
 .task-body { flex: 1; min-width: 0; }
 .task-title {

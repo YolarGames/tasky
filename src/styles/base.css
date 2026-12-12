@@ -5,6 +5,8 @@
   --detail-panel-width: 380px;
   --ease: cubic-bezier(.2, .8, .2, 1);
   --spring: cubic-bezier(.34, 1.56, .64, 1);
+  --pop-scale: 1.3;
+  --drop-line-end-stretch: 3px;
   --body-font: "Segoe UI Variable Text", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
   --handwriting-font: "Segoe Print", "Comic Sans MS", cursive;
 }
