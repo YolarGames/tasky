@@ -1,6 +1,6 @@
 import { formatHHMM, padTimePart, parseHHMM } from '../date-time-format.js';
 import { closeMenu, showMenu } from '../popup-menu.js';
-import { state } from '../task-store.js';
+import { settings } from '../machine-settings.js';
 import { HOURS_PER_DAY, HOURS_PER_HALF_DAY, MINUTES_PER_HOUR } from '../time-units.js';
 
 const PICKER_MINUTES = [0, 15, 30, 45];
@@ -18,7 +18,7 @@ function parseTypedTime(digits) {
     .find(({ hour, minute }) => hour < HOURS_PER_DAY && minute < MINUTES_PER_HOUR) ?? null;
 }
 export function showTimePicker(anchor, selectedTime, onPick) {
-  const twelveHour = !state.use24HourTime;
+  const twelveHour = !settings.use24HourTime;
   let pickedTime = selectedTime;
   let isPm = (selectedTime ? parseHHMM(selectedTime).hour : new Date().getHours()) >= HOURS_PER_HALF_DAY;
   let acceptedDigits = '';

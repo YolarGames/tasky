@@ -4,6 +4,7 @@ import { formatDateForDisplay, formatTimeForDisplay, todayIsoDate } from './date
 import { select } from './element-helpers.js';
 import { escapeHtml } from './html-escaping.js';
 import { enableRowReordering } from './list-reordering.js';
+import { saveSettings, settings } from './machine-settings.js';
 import { deleteTask, toggleTaskDone } from './task-actions.js';
 import { closeDetail, openDetail, openTaskId } from './task-detail-panel.js';
 import { showStatusMenu, showTaskMenu } from './task-menus.js';
@@ -81,9 +82,9 @@ export function renderTaskList({ animate = false } = {}) {
     ? openTasks.map((task, rowIndex) => taskRowHtml(task, rowIndex, animate)).join('')
     : `<li class="empty small"><span class="empty-icon">🌸</span>All caught up!</li>`;
   if (completedTasks.length) {
-    html += `<li class="completed-toggle ${state.showDone ? 'open' : ''}"><button id="completedToggle">
+    html += `<li class="completed-toggle ${settings.showDone ? 'open' : ''}"><button id="completedToggle">
       <svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>Completed<span class="completed-count">${completedTasks.length}</span></button></li>`;
-    if (state.showDone) html += completedTasks.map((task, rowIndex) => taskRowHtml(task, rowIndex, animate)).join('');
+    if (settings.showDone) html += completedTasks.map((task, rowIndex) => taskRowHtml(task, rowIndex, animate)).join('');
   }
   list.innerHTML = html;
   if (previousRowTops) glideRowsFrom(previousRowTops);
@@ -99,7 +100,7 @@ export function scheduleResort(taskId, delay = 0) {
   resortTimer = setTimeout(() => {
     const task = getTask(taskId);
     const row = getTaskRow(taskId);
-    const rowWillBeHidden = task && row && task.status === 'done' && !state.showDone;
+    const rowWillBeHidden = task && row && task.status === 'done' && !settings.showDone;
     if (rowWillBeHidden) fadeOutRow(row, () => renderTaskList({ animate: true }));
     else renderTaskList({ animate: true });
   }, delay);
@@ -136,8 +137,9 @@ function enableTaskRowReordering() {
 export function initTaskListView() {
   taskListElement.addEventListener('click', (event) => {
     if (event.target.closest('#completedToggle')) {
-      state.showDone = !state.showDone;
-      return refreshAfterChange({ animateList: true });
+      settings.showDone = !settings.showDone;
+      saveSettings();
+      return renderTaskList({ animate: true });
     }
     const row = event.target.closest('.task');
     if (!row) return;

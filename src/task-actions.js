@@ -1,6 +1,7 @@
 import { popCheckbox } from './celebration-effects.js';
 import { todayIsoDate } from './date-time-format.js';
 import { select } from './element-helpers.js';
+import { settings } from './machine-settings.js';
 import { renderProgressSummary } from './progress-summary.js';
 import { parseQuickAddText } from './quick-add-parser.js';
 import { closeDetail, openTaskId, renderDetailPriority, renderDetailStatus } from './task-detail-panel.js';
@@ -58,7 +59,7 @@ export function toggleTaskDone(taskId, row) {
 function addTask(text) {
   const { title, time, priority } = parseQuickAddText(text);
   const task = {
-    id: createId(), categoryId: state.activeCategoryId, title, time, status: 'todo', done: false, date: todayIsoDate(),
+    id: createId(), categoryId: settings.activeCategoryId, title, time, status: 'todo', done: false, date: todayIsoDate(),
     description: '', priority, subtasks: [], notes: '', createdAt: Date.now(),
   };
   state.tasks.push(task);
@@ -105,7 +106,7 @@ export function setTaskPriority(taskId, priority) {
   scheduleResort(taskId, RESORT_DELAY_AFTER_CHANGE_MS);
 }
 export function clearCompleted() {
-  const isCompletedInCurrentCategory = (task) => task.categoryId === state.activeCategoryId && task.done;
+  const isCompletedInCurrentCategory = (task) => task.categoryId === settings.activeCategoryId && task.done;
   const removedTasks = state.tasks.filter(isCompletedInCurrentCategory);
   if (!removedTasks.length) return showToast('Nothing to clear ✨');
   const tasksBefore = state.tasks.slice();

@@ -1,11 +1,12 @@
 import { glideFromOffset } from './animation-timing.js';
 import { select } from './element-helpers.js';
 import { escapeHtml } from './html-escaping.js';
+import { saveSettings, settings } from './machine-settings.js';
 import { closeMenu, showMenu } from './popup-menu.js';
 import { renderProgressSummary } from './progress-summary.js';
 import { moveTaskToCategory } from './task-actions.js';
 import { closeDetail } from './task-detail-panel.js';
-import { endTaskDrag, getDraggedTask } from './task-list-view.js';
+import { endTaskDrag, getDraggedTask, renderTaskList } from './task-list-view.js';
 import { categoryIndex, createId, getCategory, scheduleSave, state } from './task-store.js';
 import { showToast } from './toast.js';
 import { refreshAfterChange } from './view-refresh.js';
@@ -19,7 +20,7 @@ const TAB_EDGE_SCROLL_STEP_PX = 8;
 export function renderTabs() {
   const tabs = select('#tabs');
   tabs.innerHTML = state.categories.map((category) => `
-    <button class="tab ${category.id === state.activeCategoryId ? 'active' : ''}" data-id="${category.id}" draggable="true" title="Drag to reorder · right-click for options">
+    <button class="tab ${category.id === settings.activeCategoryId ? 'active' : ''}" data-id="${category.id}" draggable="true" title="Drag to reorder · right-click for options">
       <span class="emoji">${category.icon}</span><span class="name">${escapeHtml(category.name)}</span><span class="count"></span>
     </button>`).join('') + `<button class="tab add" id="addCategoryTab" title="New category">+</button>`;
 
@@ -111,15 +112,19 @@ export function initCategoryTabs() {
   tabsElement.addEventListener('dragend', () => { draggedCategoryId = null; clearTabDropMarks(); });
 }
 function selectCategory(id) {
-  if (state.activeCategoryId === id) return;
-  state.activeCategoryId = id;
+  if (settings.activeCategoryId === id) return;
+  settings.activeCategoryId = id;
+  saveSettings();
   closeDetail();
-  refreshAfterChange({ tabs: true });
+  renderTabs();
+  renderTaskList();
+  renderProgressSummary();
 }
 function addCategory() {
   const category = { id: createId(), name: 'New list', icon: CATEGORY_ICONS[(state.categories.length + NEW_LIST_ICON_OFFSET) % CATEGORY_ICONS.length] };
   state.categories.push(category);
-  state.activeCategoryId = category.id;
+  settings.activeCategoryId = category.id;
+  saveSettings();
   refreshAfterChange({ tabs: true });
   startRenamingCategory(category.id);
 }
@@ -172,13 +177,14 @@ function deleteCategory(id) {
   const removedTasks = state.tasks.filter((task) => task.categoryId === id);
   state.categories.splice(index, 1);
   state.tasks = state.tasks.filter((task) => task.categoryId !== id);
-  if (state.activeCategoryId === id) state.activeCategoryId = state.categories[Math.max(0, index - 1)].id;
+  if (settings.activeCategoryId === id) { settings.activeCategoryId = state.categories[Math.max(0, index - 1)].id; saveSettings(); }
   closeDetail();
   refreshAfterChange({ tabs: true });
   showToast(`Deleted “${removedCategory.name}”`, () => {
     state.categories.splice(index, 0, removedCategory);
     state.tasks.push(...removedTasks);
-    state.activeCategoryId = removedCategory.id;
+    settings.activeCategoryId = removedCategory.id;
+    saveSettings();
     refreshAfterChange({ tabs: true });
   });
 }

@@ -2,12 +2,13 @@ import { nextFrame, wait } from './animation-timing.js';
 import { formatDateForDisplay, formatTimeForDisplay, todayIsoDate } from './date-time-format.js';
 import { api } from './desktop-bridge.js';
 import { fitTextareaHeight, select } from './element-helpers.js';
+import { settings } from './machine-settings.js';
 import { showDatePicker } from './pickers/date-picker.js';
 import { showTimePicker } from './pickers/time-picker.js';
 import { renderSubtasks } from './subtask-list.js';
 import { rerenderTaskRow, statusPillHtml } from './task-list-view.js';
 import { showPriorityMenu, showStatusMenu, showTaskMenu } from './task-menus.js';
-import { PRIORITIES, getTask, priorityOf, scheduleSave, state } from './task-store.js';
+import { PRIORITIES, getTask, priorityOf, scheduleSave } from './task-store.js';
 
 const DETAIL_CLOSE_MS = 200;
 const DETAIL_SWAP_OPACITY = 0.4;
@@ -80,7 +81,7 @@ function fillDetail() {
 
 export function renderCreated() {
   const task = getTask(openTaskId);
-  const createdText = new Date(task.createdAt).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: !state.use24HourTime });
+  const createdText = new Date(task.createdAt).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', hour12: !settings.use24HourTime });
   select('#detailCreated').textContent = 'Created ' + createdText;
 }
 

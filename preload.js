@@ -5,6 +5,8 @@ contextBridge.exposeInMainWorld('tasky', {
   save: (data) => ipcRenderer.send('data:save', data),
   saveSync: (data) => ipcRenderer.sendSync('data:save-sync', data),
   changeDataFolder: () => ipcRenderer.invoke('data:change-folder'),
+  loadSettings: () => ipcRenderer.sendSync('settings:load'),
+  saveSettings: (settings) => ipcRenderer.send('settings:save', settings),
   onChangeFolderRequested: (listener) => ipcRenderer.on('data:change-folder-requested', () => listener()),
 
   getExpandSide: () => ipcRenderer.invoke('win:expand-side'),

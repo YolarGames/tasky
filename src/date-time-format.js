@@ -1,5 +1,4 @@
-import { api } from './desktop-bridge.js';
-import { state } from './task-store.js';
+import { settings } from './machine-settings.js';
 import { HOURS_PER_HALF_DAY, ISO_DATE_LENGTH, MS_PER_DAY } from './time-units.js';
 
 const TIME_PART_DIGITS = 2;
@@ -16,12 +15,8 @@ export const formatHHMM = (hour, minute) => `${padTimePart(hour)}:${padTimePart(
 export function formatTimeForDisplay(hhmm) {
   if (!hhmm) return '';
   const { hour, minute } = parseHHMM(hhmm);
-  if (state.use24HourTime) return formatHHMM(hour, minute);
+  if (settings.use24HourTime) return formatHHMM(hour, minute);
   return `${hour % HOURS_PER_HALF_DAY || HOURS_PER_HALF_DAY}:${padTimePart(minute)} ${hour < HOURS_PER_HALF_DAY ? 'AM' : 'PM'}`;
-}
-export function systemUses24HourTime() {
-  const { hourCycle } = new Intl.DateTimeFormat(api.systemLocale, { hour: 'numeric' }).resolvedOptions();
-  return hourCycle === 'h23' || hourCycle === 'h24';
 }
 export function formatDateForDisplay(isoDate) {
   if (!isoDate) return '';

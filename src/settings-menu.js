@@ -1,24 +1,25 @@
 import { api } from './desktop-bridge.js';
 import { select } from './element-helpers.js';
+import { saveSettings, settings } from './machine-settings.js';
 import { showMenu } from './popup-menu.js';
 import { startWithData } from './startup.js';
 import { clearCompleted, focusAddTaskInput } from './task-actions.js';
 import { closeDetail, openTaskId, renderCreated, renderDateTime } from './task-detail-panel.js';
 import { renderTaskList } from './task-list-view.js';
-import { saveNow, scheduleSave, state } from './task-store.js';
+import { saveNow, state } from './task-store.js';
 import { createThemeMenuRow } from './theme.js';
 import { showToast } from './toast.js';
 import { renderDailyProgress } from './window-controls.js';
 
 function toggleDailyProgress() {
-  state.showDailyProgress = !state.showDailyProgress;
-  scheduleSave();
+  settings.showDailyProgress = !settings.showDailyProgress;
+  saveSettings();
   renderDailyProgress();
 }
 
 function toggle24HourTime() {
-  state.use24HourTime = !state.use24HourTime;
-  scheduleSave();
+  settings.use24HourTime = !settings.use24HourTime;
+  saveSettings();
   renderTaskList();
   if (openTaskId) { renderDateTime(); renderCreated(); }
 }
@@ -32,8 +33,8 @@ async function showSettingsMenu(event) {
   };
   showMenu(button, [
     { icon: '🚀', label: 'Start with Windows', checked: autoStartEnabled, onClick: toggleAutoStart },
-    ...(state ? [{ icon: '☀️', label: 'Show daily progress', checked: state.showDailyProgress, onClick: toggleDailyProgress }] : []),
-    ...(state ? [{ icon: '🕔', label: '24-hour time', checked: state.use24HourTime, onClick: toggle24HourTime }] : []),
+    ...(state ? [{ icon: '☀️', label: 'Show daily progress', checked: settings.showDailyProgress, onClick: toggleDailyProgress }] : []),
+    ...(state ? [{ icon: '🕔', label: '24-hour time', checked: settings.use24HourTime, onClick: toggle24HourTime }] : []),
     ...(state ? [{ custom: createThemeMenuRow }] : []),
     { separator: true },
     { icon: '🧹', label: 'Clear completed in this list', onClick: clearCompleted },

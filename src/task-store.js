@@ -1,5 +1,6 @@
-import { systemUses24HourTime, todayIsoDate } from './date-time-format.js';
+import { todayIsoDate } from './date-time-format.js';
 import { api } from './desktop-bridge.js';
+import { saveSettings, settings } from './machine-settings.js';
 
 const RANDOM_ID_RADIX = 36;
 const RANDOM_ID_LENGTH = 8;
@@ -35,7 +36,6 @@ export function createSampleData() {
   });
   return {
     version: 1,
-    activeCategoryId: work.id,
     categories,
     tasks: [
       sampleTask(work, 'Reply to client emails', '09:00', true),
@@ -69,14 +69,12 @@ export function saveNow() {
 }
 export const getCategory = (id) => state.categories.find((category) => category.id === id);
 export const getTask = (id) => state.tasks.find((task) => task.id === id);
-export const getCurrentCategoryTasks = () => state.tasks.filter((task) => task.categoryId === state.activeCategoryId);
+export const getCurrentCategoryTasks = () => state.tasks.filter((task) => task.categoryId === settings.activeCategoryId);
 export const categoryIndex = (id) => state.categories.findIndex((category) => category.id === id);
 export const priorityOf = (task) => task.priority || 'none';
 export function adoptData(data) {
   state = data;
-  if (!getCategory(state.activeCategoryId)) state.activeCategoryId = state.categories[0].id;
-  state.showDailyProgress ??= true;
-  state.use24HourTime ??= systemUses24HourTime();
+  if (!getCategory(settings.activeCategoryId)) { settings.activeCategoryId = state.categories[0].id; saveSettings(); }
   for (const task of state.tasks) {
     if (!STATUSES[task.status]) task.status = task.done ? 'done' : 'todo';
     task.done = task.status === 'done';

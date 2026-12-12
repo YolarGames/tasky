@@ -1,6 +1,7 @@
 const { app, globalShortcut, ipcMain } = require('electron');
 const { log } = require('./main/activity-log');
 const { enableAutoStartOnFirstLaunch, getAutoStart, setAutoStart } = require('./main/auto-start');
+const { preferences, savePreferences } = require('./main/preferences');
 const { saveLastSavedData, registerTaskStorageIpc } = require('./main/task-storage');
 const { buildTrayMenu, createTray } = require('./main/tray-menu');
 const { createWindow, getMainWindow, registerWidgetWindowIpc, showAndFocus, toggleVisibility } = require('./main/widget-window');
@@ -12,6 +13,8 @@ function registerAppIpc() {
   ipcMain.handle('app:get-autostart', () => getAutoStart());
   ipcMain.handle('app:set-autostart', (_event, enabled) => { setAutoStart(enabled); buildTrayMenu(); return getAutoStart(); });
   ipcMain.on('app:get-system-locale', (event) => { event.returnValue = app.getSystemLocale(); });
+  ipcMain.on('settings:load', (event) => { event.returnValue = preferences.settings ?? {}; });
+  ipcMain.on('settings:save', (_event, settings) => { preferences.settings = settings; savePreferences(); });
 }
 
 if (!app.requestSingleInstanceLock()) {

@@ -1,14 +1,14 @@
-import { scheduleSave, state } from './task-store.js';
+import { saveSettings, settings } from './machine-settings.js';
 
 const THEMES = [{ name: 'light', icon: '☀️' }, { name: 'dark', icon: '🌙' }];
 const systemDarkThemeQuery = matchMedia('(prefers-color-scheme: dark)');
-const getCurrentTheme = () => state?.theme ?? (systemDarkThemeQuery.matches ? 'dark' : 'light');
+const getCurrentTheme = () => settings.theme ?? (systemDarkThemeQuery.matches ? 'dark' : 'light');
 
 export function applyTheme() { document.documentElement.dataset.theme = getCurrentTheme(); }
 
 function setTheme(theme) {
-  state.theme = theme;
-  scheduleSave();
+  settings.theme = theme;
+  saveSettings();
   applyTheme();
 }
 

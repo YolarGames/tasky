@@ -1,8 +1,8 @@
 import { api } from './desktop-bridge.js';
 import { select } from './element-helpers.js';
+import { settings } from './machine-settings.js';
 import { closeDetail } from './task-detail-panel.js';
 import { EMPTY_LIST_HTML } from './task-list-view.js';
-import { state } from './task-store.js';
 import { showToast } from './toast.js';
 
 const ICON_EXPAND = '<svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -63,8 +63,8 @@ function fitSceneCard() {
 }
 
 export function renderDailyProgress() {
-  select('#dailyProgress').hidden = !state.showDailyProgress;
-  api.setMinHeight(minHeightWithDailyProgress - (state.showDailyProgress ? 0 : dailyProgressHeight));
+  select('#dailyProgress').hidden = !settings.showDailyProgress;
+  api.setMinHeight(minHeightWithDailyProgress - (settings.showDailyProgress ? 0 : dailyProgressHeight));
   fitSceneCard();
 }
 
