@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, powerMonitor, shell } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const { log } = require('./activity-log');
@@ -13,6 +13,7 @@ const DATA_FILE_NAME = 'tasky.json';
 const BACKUP_FILE_NAME = 'tasky.bak.json';
 const BACKUPS_FOLDER_NAME = 'backups';
 const DAILY_BACKUP_PREFIX = 'tasky-';
+const UNFOCUSED_REFRESH_INTERVAL_MS = 60_000;
 
 const getDataFolder = () => preferences.dataDir || app.getPath('userData');
 const dataFolderPath = (fileName) => path.join(getDataFolder(), fileName);
@@ -121,6 +122,13 @@ async function changeDataFolder(parentWindow) {
   return found.status === 'ok' ? { status: 'loaded', dir: folder, data: found.data } : { status: 'copied', dir: folder };
 }
 
+function requestTaskRefreshes(window) {
+  const requestRefresh = () => window.webContents.send('data:refresh-requested');
+  window.on('focus', requestRefresh);
+  powerMonitor.on('resume', requestRefresh);
+  setInterval(() => { if (preferences.dataDir && !window.isFocused()) requestRefresh(); }, UNFOCUSED_REFRESH_INTERVAL_MS);
+}
+
 function registerTaskStorageIpc() {
   ipcMain.handle('data:load', () => loadData());
   ipcMain.handle('data:create', (_event, data) => createDataFile(data));
@@ -130,4 +138,4 @@ function registerTaskStorageIpc() {
   ipcMain.on('app:open-data', () => shell.openPath(getDataFolder()));
 }
 
-module.exports = { registerTaskStorageIpc };
+module.exports = { registerTaskStorageIpc, requestTaskRefreshes };

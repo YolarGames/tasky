@@ -5,6 +5,7 @@ contextBridge.exposeInMainWorld('tasky', {
   createData: (data) => ipcRenderer.invoke('data:create', data),
   applyChanges: (changes) => ipcRenderer.invoke('data:apply-changes', changes),
   applyChangesSync: (changes) => ipcRenderer.sendSync('data:apply-changes-sync', changes),
+  onRefreshRequested: (listener) => ipcRenderer.on('data:refresh-requested', () => listener()),
   changeDataFolder: () => ipcRenderer.invoke('data:change-folder'),
   loadSettings: () => ipcRenderer.sendSync('settings:load'),
   saveSettings: (settings) => ipcRenderer.send('settings:save', settings),

@@ -5,7 +5,7 @@ import { saveSettings, settings } from './machine-settings.js';
 import { closeMenu, showMenu } from './popup-menu.js';
 import { renderProgressSummary } from './progress-summary.js';
 import { moveTaskToCategory } from './task-actions.js';
-import { closeDetail } from './task-detail-panel.js';
+import { closeDetail, isBeingEdited } from './task-detail-panel.js';
 import { endTaskDrag, getDraggedTask, renderTaskList } from './task-list-view.js';
 import { categoryIndex, createId, getCategory, idBeforeIndex, lastIdOf, recordChange, state } from './task-store.js';
 import { showToast } from './toast.js';
@@ -19,6 +19,8 @@ const TAB_EDGE_SCROLL_STEP_PX = 8;
 
 export function renderTabs() {
   const tabs = select('#tabs');
+  const renameInput = tabs.querySelector('input');
+  if (renameInput && isBeingEdited(renameInput)) return;
   tabs.innerHTML = state.categories.map((category) => `
     <button class="tab ${category.id === settings.activeCategoryId ? 'active' : ''}" data-id="${category.id}" draggable="true" title="Drag to reorder · right-click for options">
       <span class="emoji">${category.icon}</span><span class="name">${escapeHtml(category.name)}</span><span class="count"></span>
@@ -131,14 +133,14 @@ function addCategory() {
 function startRenamingCategory(id) {
   const nameElement = document.querySelector(`.tab[data-id="${id}"] .name`);
   if (!nameElement) return;
-  const category = getCategory(id);
+  const nameWhenRenameStarted = getCategory(id).name;
   const input = document.createElement('input');
-  input.value = category.name;
+  input.value = nameWhenRenameStarted;
   nameElement.replaceWith(input);
   input.focus(); input.select();
   const finish = (keepTypedName) => {
     const typedName = input.value.trim();
-    if (keepTypedName && typedName && typedName !== category.name) recordChange({ type: 'categoryUpdated', categoryId: id, fields: { name: typedName } });
+    if (keepTypedName && typedName && typedName !== nameWhenRenameStarted) recordChange({ type: 'categoryUpdated', categoryId: id, fields: { name: typedName } });
     refreshTabsAfterChange();
   };
   input.onkeydown = (event) => {

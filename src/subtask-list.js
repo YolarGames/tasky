@@ -2,10 +2,12 @@ import { popCheckbox } from './celebration-effects.js';
 import { fitTextareaHeight, select } from './element-helpers.js';
 import { escapeHtml } from './html-escaping.js';
 import { enableRowReordering } from './list-reordering.js';
-import { openTaskId } from './task-detail-panel.js';
+import { isBeingEdited, openTaskId } from './task-detail-panel.js';
 import { ICON_CHECK, ICON_CLOSE, rerenderTaskRow } from './task-list-view.js';
 import { createId, getTask, lastIdOf, recordChange } from './task-store.js';
 
+const subtaskListElement = select('#detailSubtasks');
+let subtaskRedrawSkippedWhileEditing = false;
 const subtaskCountText = (task) => `${task.subtasks.filter((subtask) => subtask.done).length} / ${task.subtasks.length}`;
 
 function refreshSubtasksAfterChange() {
@@ -16,7 +18,10 @@ function refreshSubtasksAfterChange() {
 export function renderSubtasks() {
   const task = getTask(openTaskId);
   select('#detailSubtaskCount').textContent = subtaskCountText(task);
-  select('#detailSubtasks').innerHTML = task.subtasks.map((subtask) => `
+  const editedSubtaskText = subtaskListElement.querySelector('[contenteditable]');
+  subtaskRedrawSkippedWhileEditing = !!editedSubtaskText && isBeingEdited(editedSubtaskText);
+  if (subtaskRedrawSkippedWhileEditing) return;
+  subtaskListElement.innerHTML = task.subtasks.map((subtask) => `
     <li class="subtask ${subtask.done ? 'done' : ''}" data-id="${subtask.id}" draggable="true">
       <button class="checkbox ${subtask.done ? 'on' : ''}">${ICON_CHECK}</button>
       <span class="subtask-text" spellcheck="false">${escapeHtml(subtask.text)}</span>
@@ -24,10 +29,11 @@ export function renderSubtasks() {
     </li>`).join('');
 }
 
-const subtaskListElement = select('#detailSubtasks');
 const getOpenTaskSubtask = (subtaskId) => getTask(openTaskId).subtasks.find((subtask) => subtask.id === subtaskId);
+let subtaskTextWhenEditingStarted = '';
 
 function startEditingSubtask(row, textElement, clickEvent) {
+  subtaskTextWhenEditingStarted = textElement.textContent;
   row.draggable = false;
   textElement.contentEditable = 'plaintext-only';
   textElement.focus();
@@ -95,8 +101,9 @@ export function initSubtaskList() {
     event.target.removeAttribute('contenteditable');
     row.draggable = true;
     const subtask = getOpenTaskSubtask(row.dataset.id);
-    if (!subtask || subtask.text === event.target.textContent) return;
-    recordChange({ type: 'subtaskUpdated', taskId: openTaskId, subtaskId: subtask.id, fields: { text: event.target.textContent } });
+    const textChanged = event.target.textContent !== subtaskTextWhenEditingStarted;
+    if (subtask && textChanged) recordChange({ type: 'subtaskUpdated', taskId: openTaskId, subtaskId: subtask.id, fields: { text: event.target.textContent } });
+    if (subtaskRedrawSkippedWhileEditing) renderSubtasks();
   });
   subtaskListElement.addEventListener('keydown', (event) => {
     if (event.key === 'Enter' && event.target.classList.contains('subtask-text')) { event.preventDefault(); event.target.blur(); }

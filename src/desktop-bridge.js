@@ -21,6 +21,7 @@ export const api = window.tasky || (IN_APP ? null : {
   createData: async (data) => { storePreviewData(data); return { status: 'ok', data }; },
   applyChanges: async (changes) => applyChangesToPreviewData(changes),
   applyChangesSync: (changes) => applyChangesToPreviewData(changes),
+  onRefreshRequested: () => {},
   loadSettings: () => JSON.parse(localStorage.getItem(BROWSER_PREVIEW_SETTINGS_KEY)) ?? {},
   saveSettings: (settings) => localStorage.setItem(BROWSER_PREVIEW_SETTINGS_KEY, JSON.stringify(settings)),
   getExpandSide: async () => 'right',

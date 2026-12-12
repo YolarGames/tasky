@@ -74,9 +74,9 @@ function fillDetail() {
 
   if (!task) return;
 
-  select('#detailTitle').value = task.title;
-  select('#detailDescription').value = task.description || '';
-  select('#detailNotes').value = task.notes || '';
+  showUnlessFocused(select('#detailTitle'), task.title);
+  showUnlessFocused(select('#detailDescription'), task.description || '');
+  showUnlessFocused(select('#detailNotes'), task.notes || '');
 
   requestAnimationFrame(fitDetailTextareas);
 
@@ -115,15 +115,20 @@ export function renderDetailPriority() {
 
 function bindDetailTextField(selector, field) {
   const textarea = select(selector);
+  let textWhenFocused = '';
+  textarea.addEventListener('focus', () => { textWhenFocused = textarea.value; });
   textarea.addEventListener('input', () => fitTextareaHeight(textarea));
   textarea.addEventListener('blur', () => {
     const task = getTask(openTaskId); if (!task) return;
+    if (textarea.value === textWhenFocused) { textarea.value = task[field] ?? ''; fitTextareaHeight(textarea); return; }
     const text = field === 'title' ? textarea.value.replace(/\n/g, ' ') : textarea.value;
-    if (text === (task[field] ?? '')) return;
     recordChange({ type: 'taskUpdated', taskId: openTaskId, fields: { [field]: text } });
     rerenderTaskRow(openTaskId);
   });
 }
+
+export const isBeingEdited = (element) => document.hasFocus() && element.contains(document.activeElement);
+const showUnlessFocused = (textarea, text) => { if (!isBeingEdited(textarea)) textarea.value = text; };
 
 const blurOnCtrlEnter = (event) => {
   if (event.key === 'Enter' && event.ctrlKey) { event.preventDefault(); event.target.blur(); }

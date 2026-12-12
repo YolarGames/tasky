@@ -13,7 +13,7 @@ import { initSubtaskList } from './subtask-list.js';
 import { initAddTaskForm } from './task-actions.js';
 import { acceptFocusedField, initTaskDetailPanel, refreshDetail } from './task-detail-panel.js';
 import { initTaskListView, renderTaskList } from './task-list-view.js';
-import { adoptData, createSampleData, enableSaving, savePendingChangesNow, whenTasksReplacedFromFile } from './task-store.js';
+import { adoptData, createSampleData, enableSaving, savePendingChangesNow, syncWithFile, whenTasksReplacedFromFile } from './task-store.js';
 import { applyTheme, initTheme } from './theme.js';
 import { initWindowControls, renderDailyProgress } from './window-controls.js';
 
@@ -80,6 +80,7 @@ function waitForFolder(folder) {
   if (!api) return;
   window.addEventListener('beforeunload', () => { acceptFocusedField(); savePendingChangesNow(); });
   whenTasksReplacedFromFile(() => { renderAll(); refreshDetail(); });
+  api.onRefreshRequested(syncWithFile);
   initPopupMenu();
   initDailyScenes();
   initTaskListView();
