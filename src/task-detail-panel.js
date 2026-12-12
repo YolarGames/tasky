@@ -17,6 +17,7 @@ export let openTaskId = null;
 let detailAnimation = Promise.resolve();
 
 export async function openDetail(taskId) {
+  acceptFocusedField();
   openTaskId = taskId;
   document.querySelectorAll('.task').forEach((row) => row.classList.toggle('selected', row.dataset.id === taskId));
   fillDetail();
@@ -45,6 +46,7 @@ export async function openDetail(taskId) {
 
 export async function closeDetail() {
   if (!openTaskId && !document.body.classList.contains('expanded')) return;
+  acceptFocusedField();
   openTaskId = null;
   document.querySelectorAll('.task.selected').forEach((row) => row.classList.remove('selected'));
   await detailAnimation;
@@ -113,13 +115,22 @@ export function renderDetailPriority() {
 
 function bindDetailTextField(selector, field) {
   const textarea = select(selector);
-  textarea.addEventListener('input', () => {
+  textarea.addEventListener('input', () => fitTextareaHeight(textarea));
+  textarea.addEventListener('blur', () => {
     const task = getTask(openTaskId); if (!task) return;
     const text = field === 'title' ? textarea.value.replace(/\n/g, ' ') : textarea.value;
+    if (text === (task[field] ?? '')) return;
     recordChange({ type: 'taskUpdated', taskId: openTaskId, fields: { [field]: text } });
-    fitTextareaHeight(textarea);
     rerenderTaskRow(openTaskId);
   });
+}
+
+const blurOnCtrlEnter = (event) => {
+  if (event.key === 'Enter' && event.ctrlKey) { event.preventDefault(); event.target.blur(); }
+};
+
+export function acceptFocusedField() {
+  document.activeElement.blur();
 }
 
 function updateOpenTaskSchedule(fields) {
@@ -133,6 +144,8 @@ export function initTaskDetailPanel() {
   bindDetailTextField('#detailTitle', 'title');
   bindDetailTextField('#detailDescription', 'description');
   bindDetailTextField('#detailNotes', 'notes');
+  select('#detailDescription').addEventListener('keydown', blurOnCtrlEnter);
+  select('#detailNotes').addEventListener('keydown', blurOnCtrlEnter);
   select('#detailTitle').addEventListener('keydown', (event) => {
     if (event.key === 'Enter') { event.preventDefault(); select('#detailDescription').focus(); }
   });

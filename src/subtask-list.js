@@ -91,12 +91,12 @@ export function initSubtaskList() {
   });
   subtaskListElement.addEventListener('focusout', (event) => {
     if (!event.target.classList.contains('subtask-text')) return;
+    const row = event.target.closest('.subtask');
     event.target.removeAttribute('contenteditable');
-    event.target.closest('.subtask').draggable = true;
-  });
-  subtaskListElement.addEventListener('input', (event) => {
-    const row = event.target.closest('.subtask'); if (!row) return;
-    recordChange({ type: 'subtaskUpdated', taskId: openTaskId, subtaskId: row.dataset.id, fields: { text: event.target.textContent } });
+    row.draggable = true;
+    const subtask = getOpenTaskSubtask(row.dataset.id);
+    if (!subtask || subtask.text === event.target.textContent) return;
+    recordChange({ type: 'subtaskUpdated', taskId: openTaskId, subtaskId: subtask.id, fields: { text: event.target.textContent } });
   });
   subtaskListElement.addEventListener('keydown', (event) => {
     if (event.key === 'Enter' && event.target.classList.contains('subtask-text')) { event.preventDefault(); event.target.blur(); }

@@ -11,7 +11,7 @@ import { renderProgressSummary } from './progress-summary.js';
 import { changeTasksFolder, initSettingsMenu } from './settings-menu.js';
 import { initSubtaskList } from './subtask-list.js';
 import { initAddTaskForm } from './task-actions.js';
-import { initTaskDetailPanel, refreshDetail } from './task-detail-panel.js';
+import { acceptFocusedField, initTaskDetailPanel, refreshDetail } from './task-detail-panel.js';
 import { initTaskListView, renderTaskList } from './task-list-view.js';
 import { adoptData, createSampleData, enableSaving, savePendingChangesNow, whenTasksReplacedFromFile } from './task-store.js';
 import { applyTheme, initTheme } from './theme.js';
@@ -78,7 +78,7 @@ function waitForFolder(folder) {
 (async function init() {
   initTheme();
   if (!api) return;
-  window.addEventListener('beforeunload', savePendingChangesNow);
+  window.addEventListener('beforeunload', () => { acceptFocusedField(); savePendingChangesNow(); });
   whenTasksReplacedFromFile(() => { renderAll(); refreshDetail(); });
   initPopupMenu();
   initDailyScenes();
