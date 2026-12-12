@@ -13,17 +13,12 @@ import { refreshAfterChange } from './view-refresh.js';
 const TOAST_TITLE_MAX_CHARS = 28;
 const RESORT_DELAY_AFTER_DONE_MS = 650;
 const RESORT_DELAY_AFTER_CHANGE_MS = 150;
-function moveTaskToEnd(task) {
-  if (lastIdOf(state.tasks) === task.id) return;
-  recordChange({ type: 'taskMoved', taskId: task.id, afterTaskId: lastIdOf(state.tasks) });
-}
 export function changeTaskStatus(taskId, status) {
   const task = getTask(taskId);
   if (task.status === status) return;
   const wasDone = isDone(task);
   const nowDone = status === 'done';
   recordChange({ type: 'taskUpdated', taskId, fields: { status, doneAt: nowDone ? Date.now() : null } });
-  moveTaskToEnd(task);
   const row = getTaskRow(taskId);
   if (row) {
     row.classList.toggle('done', nowDone);
@@ -67,9 +62,9 @@ export function duplicateTask(taskId) {
   refreshAfterChange({ animateList: true });
 }
 export function moveTaskToCategory(taskId, categoryId) {
-  const task = getTask(taskId);
   recordChange({ type: 'taskUpdated', taskId, fields: { categoryId } });
-  moveTaskToEnd(task);
+  const lastTaskId = lastIdOf(state.tasks);
+  if (lastTaskId !== taskId) recordChange({ type: 'taskMoved', taskId, afterTaskId: lastTaskId });
   if (openTaskId === taskId) closeDetail();
   refreshAfterChange({ animateList: true });
   const category = getCategory(categoryId);
