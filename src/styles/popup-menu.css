@@ -11,6 +11,8 @@
 @keyframes menuIn { from { opacity: 0; transform: scale(.95) translateY(-4px); } }
 .menu-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 10px; border-radius: 8px; text-align: left; font-size: 13px; }
 .menu-item:hover { background: var(--hover-background); }
+.menu-item:disabled { opacity: .4; cursor: default; }
+.menu-item .priority-dot { width: 9px; height: 9px; }
 .menu-item.danger { color: var(--pink); }
 .menu-item .menu-item-icon { width: 18px; text-align: center; }
 .menu-item .checkmark { margin-left: auto; color: var(--green); font-weight: 700; }

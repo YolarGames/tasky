@@ -5,6 +5,7 @@ import { api } from './desktop-bridge.js';
 import { select } from './element-helpers.js';
 import { renderGreeting } from './greeting.js';
 import { escapeHtml } from './html-escaping.js';
+import { fillIconPlaceholders } from './icons.js';
 import { initKeyboardShortcuts } from './keyboard-shortcuts.js';
 import { initPopupMenu } from './popup-menu.js';
 import { renderProgressSummary } from './progress-summary.js';
@@ -40,8 +41,8 @@ export function startWithData(data) {
   enableSaving();
   if (!hasStarted) {
     hasStarted = true;
-    select('#brand').insertAdjacentHTML('beforeend', '<span class="mini-count" id="miniCount"></span>');
-    setInterval(() => { renderGreeting(); renderScene(); }, CLOCK_REFRESH_MS);
+    initDailyScenes();
+    setInterval(() => { renderGreeting(); renderScene(); renderProgressSummary(); }, CLOCK_REFRESH_MS);
   }
   renderAll();
 }
@@ -77,12 +78,12 @@ function waitForFolder(folder) {
 
 (async function init() {
   initTheme();
+  fillIconPlaceholders();
   if (!api) return;
   window.addEventListener('beforeunload', () => { acceptFocusedField(); savePendingChangesNow(); });
   whenTasksReplacedFromFile(() => { renderAll(); refreshDetail(); });
   api.onRefreshRequested(syncWithFile);
   initPopupMenu();
-  initDailyScenes();
   initTaskListView();
   initAddTaskForm();
   initCategoryTabs();

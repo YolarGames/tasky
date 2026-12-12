@@ -1,9 +1,10 @@
 import { popCheckbox } from './celebration-effects.js';
 import { fitTextareaHeight, select } from './element-helpers.js';
 import { escapeHtml } from './html-escaping.js';
+import { ICONS } from './icons.js';
 import { enableRowReordering } from './list-reordering.js';
 import { isBeingEdited, openTaskId } from './task-detail-panel.js';
-import { ICON_CHECK, ICON_CLOSE, rerenderTaskRow } from './task-list-view.js';
+import { rerenderTaskRow } from './task-list-view.js';
 import { createId, getTask, lastIdOf, recordChange } from './task-store.js';
 
 const subtaskListElement = select('#detailSubtasks');
@@ -23,9 +24,9 @@ export function renderSubtasks() {
   if (subtaskRedrawSkippedWhileEditing) return;
   subtaskListElement.innerHTML = task.subtasks.map((subtask) => `
     <li class="subtask ${subtask.done ? 'done' : ''}" data-id="${subtask.id}" draggable="true">
-      <button class="checkbox ${subtask.done ? 'on' : ''}">${ICON_CHECK}</button>
+      <button class="checkbox ${subtask.done ? 'on' : ''}">${ICONS.check}</button>
       <span class="subtask-text" spellcheck="false">${escapeHtml(subtask.text)}</span>
-      <button class="delete-button" title="Remove">${ICON_CLOSE}</button>
+      <button class="delete-button" title="Remove">${ICONS.close}</button>
     </li>`).join('');
 }
 

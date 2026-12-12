@@ -33,9 +33,11 @@ async function showSettingsMenu(event) {
   };
   showMenu(button, [
     { icon: '🚀', label: 'Start with Windows', checked: autoStartEnabled, onClick: toggleAutoStart },
-    ...(state ? [{ icon: '☀️', label: 'Show daily progress', checked: settings.showDailyProgress, onClick: toggleDailyProgress }] : []),
-    ...(state ? [{ icon: '🕔', label: '24-hour time', checked: settings.use24HourTime, onClick: toggle24HourTime }] : []),
-    ...(state ? [{ custom: createThemeMenuRow }] : []),
+    ...(state ? [
+      { icon: '☀️', label: 'Show daily progress', checked: settings.showDailyProgress, onClick: toggleDailyProgress },
+      { icon: '🕔', label: '24-hour time', checked: settings.use24HourTime, onClick: toggle24HourTime },
+      { custom: createThemeMenuRow },
+    ] : []),
     { separator: true },
     { icon: '🗂️', label: 'Change tasks folder…', onClick: changeTasksFolder },
     { icon: '📁', label: 'Open data & backups folder', onClick: () => api.openDataFolder() },
@@ -54,7 +56,7 @@ export async function changeTasksFolder() {
   if (result.status === 'canceled' || result.status === 'error') return;
   const folderName = result.dir.split(/[\\/]/).filter(Boolean).pop();
   if (result.status === 'loaded') {
-    if (openTaskId) await closeDetail();
+    await closeDetail();
     startWithData(result.data);
     showToast(`📁 Loaded tasks from “${folderName}”`);
   } else {

@@ -1,4 +1,4 @@
-const clearRowDropMarks = (list) => list.querySelectorAll('.drop-above, .drop-below').forEach((row) => row.classList.remove('drop-above', 'drop-below'));
+const DROP_MARK_CLASSES = ['drop-before', 'drop-after'];
 const isBefore = (items, first, second) => items.indexOf(first) < items.indexOf(second);
 
 function findItemToFollow(items, item, target) {
@@ -9,12 +9,23 @@ function findItemToFollow(items, item, target) {
 
 export function enableRowReordering({ list, rowSelector, getItems, findItem, canReorder = (dragged, target) => dragged !== target, onReorder, onDragEnd = () => {} }) {
   let draggedItem = null;
+  let dropTarget = null;
+  let markedRow = null;
+
+  const markDropTarget = (row, target) => {
+    if (row === markedRow) return;
+    markedRow?.classList.remove(...DROP_MARK_CLASSES);
+    markedRow = row;
+    dropTarget = target;
+    row?.classList.add(isBefore(getItems(), draggedItem, target) ? 'drop-after' : 'drop-before');
+  };
   const endDrag = () => {
+    markDropTarget(null, null);
     draggedItem = null;
-    clearRowDropMarks(list);
     list.querySelectorAll(`${rowSelector}.dragging`).forEach((row) => row.classList.remove('dragging'));
     onDragEnd();
   };
+
   list.addEventListener('dragstart', (event) => {
     const row = event.target.closest(rowSelector); if (!row) return;
     draggedItem = findItem(row.dataset.id);
@@ -25,18 +36,24 @@ export function enableRowReordering({ list, rowSelector, getItems, findItem, can
   });
   list.addEventListener('dragover', (event) => {
     if (!draggedItem) return;
-    clearRowDropMarks(list);
-    const row = event.target.closest(rowSelector); if (!row) return;
+    const row = event.target.closest(rowSelector);
+    if (!row) {
+      if (dropTarget) event.preventDefault();
+      return;
+    }
     const target = findItem(row.dataset.id);
-    if (!canReorder(draggedItem, target)) return;
+    if (!canReorder(draggedItem, target)) { markDropTarget(null, null); return; }
     event.preventDefault();
-    row.classList.add(isBefore(getItems(), draggedItem, target) ? 'drop-below' : 'drop-above');
+    markDropTarget(row, target);
+  });
+  list.addEventListener('dragleave', (event) => {
+    if (draggedItem && !list.contains(event.relatedTarget)) markDropTarget(null, null);
   });
   list.addEventListener('drop', (event) => {
-    if (!draggedItem) return;
+    if (!draggedItem || !dropTarget) return;
     event.preventDefault();
     const dragged = draggedItem;
-    const target = findItem(event.target.closest(rowSelector).dataset.id);
+    const target = dropTarget;
     endDrag();
     onReorder(dragged, findItemToFollow(getItems(), dragged, target));
   });

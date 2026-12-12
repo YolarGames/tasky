@@ -26,23 +26,18 @@
       <div class="brand" id="brand">
         <img class="logo" src="../build/icon.png" alt="" />
         <span>tasky</span>
+        <span class="mini-count" id="miniCount"></span>
       </div>
       <div class="grip" title="Drag to move">
         <i></i><i></i><i></i><i></i><i></i><i></i>
       </div>
       <div class="window-buttons">
-        <button class="icon-button" id="menuButton" title="Settings">
-          <svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>
-        </button>
+        <button class="icon-button" id="menuButton" title="Settings" data-icon="more"></button>
         <button class="icon-button" id="pinButton" title="Keep on top">
           <svg viewBox="0 0 24 24"><path d="M15 3l6 6-3 1-4 4 .5 4.5L13 20l-4-4-5 5-1-1 5-5-4-4 1.5-1.5L10 10l4-4 1-3Z"/></svg>
         </button>
-        <button class="icon-button" id="miniButton" title="Collapse">
-          <svg viewBox="0 0 24 24"><path d="M5 12h14" stroke-width="2" stroke-linecap="round"/></svg>
-        </button>
-        <button class="icon-button" id="hideButton" title="Hide (Alt+Shift+T to bring back)">
-          <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke-width="2" stroke-linecap="round"/></svg>
-        </button>
+        <button class="icon-button" id="miniButton" title="Collapse" data-icon="collapse"></button>
+        <button class="icon-button" id="hideButton" title="Hide (Alt+Shift+T to bring back)" data-icon="close"></button>
       </div>
     </header>
 
@@ -82,12 +77,8 @@
       <section class="detail-panel" id="detailPanel">
         <div class="detail-header">
           <textarea id="detailTitle" class="detail-title" rows="1" placeholder="Untitled" maxlength="200"></textarea>
-          <button class="icon-button" id="detailMoreButton" title="More">
-            <svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>
-          </button>
-          <button class="icon-button" id="detailCloseButton" title="Close (Esc)">
-            <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke-width="2" stroke-linecap="round"/></svg>
-          </button>
+          <button class="icon-button" id="detailMoreButton" title="More" data-icon="more"></button>
+          <button class="icon-button" id="detailCloseButton" title="Close (Esc)" data-icon="close"></button>
         </div>
 
         <div class="detail-scroll">

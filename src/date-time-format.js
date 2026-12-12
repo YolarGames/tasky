@@ -1,16 +1,12 @@
 import { settings } from './machine-settings.js';
-import { HOURS_PER_HALF_DAY, ISO_DATE_LENGTH, MS_PER_DAY } from './time-units.js';
+import { HOURS_PER_HALF_DAY, MS_PER_DAY } from './time-units.js';
 
 const TIME_PART_DIGITS = 2;
 export const padTimePart = (value) => String(value).padStart(TIME_PART_DIGITS, '0');
 export const parseHHMM = (hhmm) => { const [hour, minute] = hhmm.split(':').map(Number); return { hour, minute }; };
-export const todayIsoDate = () => {
-  const now = new Date();
-  now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
-  return now.toISOString().slice(0, ISO_DATE_LENGTH);
-};
 export const parseIsoDate = (isoDate) => new Date(isoDate + 'T00:00:00');
 export const toIsoDate = (date) => `${date.getFullYear()}-${padTimePart(date.getMonth() + 1)}-${padTimePart(date.getDate())}`;
+export const todayIsoDate = () => toIsoDate(new Date());
 export const formatHHMM = (hour, minute) => `${padTimePart(hour)}:${padTimePart(minute)}`;
 export function formatTimeForDisplay(hhmm) {
   if (!hhmm) return '';

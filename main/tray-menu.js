@@ -1,8 +1,8 @@
-const { Menu, Tray } = require('electron');
+const { app, Menu, Tray } = require('electron');
 const { appIcon } = require('./app-icon');
 const { getAutoStart, setAutoStart } = require('./auto-start');
 const { preferences } = require('./preferences');
-const { getMainWindow, quitApp, resetPosition, setPinned, showAndFocus, toggleVisibility } = require('./widget-window');
+const { getMainWindow, resetPosition, setPinned, showAndFocus, toggleVisibility } = require('./widget-window');
 
 const TRAY_ICON_SIZE = 32;
 
@@ -18,7 +18,7 @@ function buildTrayMenu() {
     { label: 'Change tasks folder…', click: () => { showAndFocus(); getMainWindow().webContents.send('data:change-folder-requested'); } },
     { label: 'Reset position', click: resetPosition },
     { type: 'separator' },
-    { label: 'Quit', click: quitApp },
+    { label: 'Quit', click: () => app.quit() },
   ]));
 }
 

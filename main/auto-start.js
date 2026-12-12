@@ -20,12 +20,9 @@ function setAutoStart(enabled) {
 function enableAutoStartOnFirstLaunch() {
   const isFirstLaunch = !preferences.autoStartInit;
   const movedFromDevToInstalled = preferences.autoStart !== false && preferences.autoStartExe !== process.execPath && app.isPackaged;
-  if (isFirstLaunch) {
-    preferences.autoStartInit = true;
-    setAutoStart(true);
-  } else if (movedFromDevToInstalled) {
-    setAutoStart(true);
-  }
+  if (!isFirstLaunch && !movedFromDevToInstalled) return;
+  preferences.autoStartInit = true;
+  setAutoStart(true);
 }
 
 module.exports = { getAutoStart, setAutoStart, enableAutoStartOnFirstLaunch };

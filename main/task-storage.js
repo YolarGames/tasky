@@ -5,9 +5,9 @@ const { log } = require('./activity-log');
 const { TEMP_SUFFIX, toJson, withRetries, writeFileAtomically } = require('./file-writing');
 const { preferences, savePreferences } = require('./preferences');
 const { applyChange } = require('../src/task-changes.js');
+const { ISO_DATE_LENGTH } = require('../src/time-units.js');
 
 const READ_RETRY_ATTEMPTS = 6;
-const ISO_DATE_LENGTH = 10;
 const DAILY_BACKUPS_KEPT = 7;
 const DATA_FILE_NAME = 'tasky.json';
 const BACKUP_FILE_NAME = 'tasky.bak.json';
@@ -19,6 +19,16 @@ const getDataFolder = () => preferences.dataDir || app.getPath('userData');
 const dataFolderPath = (fileName) => path.join(getDataFolder(), fileName);
 const isTaskData = (data) => data && Array.isArray(data.categories) && Array.isArray(data.tasks);
 
+let lastKnownData = null;
+let backedUpThisSession = false;
+
+function readTaskFile(file) {
+  try {
+    const data = withRetries(() => JSON.parse(fs.readFileSync(file, 'utf8')), 'read ' + path.basename(file), READ_RETRY_ATTEMPTS);
+    return isTaskData(data) ? data : null;
+  } catch { return null; }
+}
+
 function loadData() {
   const result = loadDataFrom(getDataFolder());
   if (result.status === 'ok') { backupOnce(result.data); lastKnownData = result.data; }
@@ -29,22 +39,17 @@ function loadData() {
 function loadDataFrom(folder) {
   const dataFile = path.join(folder, DATA_FILE_NAME);
   const candidates = [dataFile, dataFile + TEMP_SUFFIX, path.join(folder, BACKUP_FILE_NAME)];
-  if (!candidates.some((candidate) => fs.existsSync(candidate))) { log('load: no data yet (first run)'); return { status: 'empty' }; }
-  for (const candidate of candidates) {
-    if (!fs.existsSync(candidate)) continue;
-    try {
-      const data = withRetries(() => JSON.parse(fs.readFileSync(candidate, 'utf8')), 'read ' + path.basename(candidate), READ_RETRY_ATTEMPTS);
-      if (isTaskData(data)) {
-        if (candidate !== dataFile) log('load: recovered from', path.basename(candidate));
-        return { status: 'ok', data };
-      }
-    } catch {}
+  const existingCandidates = candidates.filter((candidate) => fs.existsSync(candidate));
+  if (!existingCandidates.length) { log('load: no data yet (first run)'); return { status: 'empty' }; }
+  for (const candidate of existingCandidates) {
+    const data = readTaskFile(candidate);
+    if (!data) continue;
+    if (candidate !== dataFile) log('load: recovered from', path.basename(candidate));
+    return { status: 'ok', data };
   }
   log('load: data file exists but could not be read');
   return { status: 'error' };
 }
-
-let backedUpThisSession = false;
 
 function backupOnce(data) {
   if (backedUpThisSession) return;
@@ -61,14 +66,10 @@ function backupOnce(data) {
   } catch (error) { log('backup failed:', error.message); }
 }
 
-let lastKnownData = null;
-
 function readDataFile(dataFile) {
   if (!fs.existsSync(dataFile)) { log('read: tasks file not found'); return { status: 'unavailable', dir: getDataFolder() }; }
-  try {
-    const data = withRetries(() => JSON.parse(fs.readFileSync(dataFile, 'utf8')), 'read ' + DATA_FILE_NAME, READ_RETRY_ATTEMPTS);
-    if (isTaskData(data)) return { status: 'ok', data };
-  } catch {}
+  const data = readTaskFile(dataFile);
+  if (data) return { status: 'ok', data };
   log('read: tasks file could not be read');
   return { status: 'error' };
 }

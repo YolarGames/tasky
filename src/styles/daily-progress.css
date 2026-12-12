@@ -2,12 +2,12 @@
   background: var(--surface);
   border: 1px solid var(--border-subtle);
   border-radius: 14px;
-  padding: 14px 16px 14px;
+  padding: 14px 16px;
   flex: none;
 }
 .daily-progress-header { display: flex; align-items: center; gap: 12px; }
 .greeting-icon { font-size: 24px; animation: spin 18s linear infinite; }
-.greeting-icon.moon { animation: bob 4s ease-in-out infinite; }
+.greeting-icon.bobbing { animation: bob 4s ease-in-out infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
 .greeting { font-size: 18px; font-weight: 650; letter-spacing: -.01em; }

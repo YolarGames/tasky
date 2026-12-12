@@ -156,11 +156,10 @@ tasky is a standard three-part Electron app.
 
 ```json
 {
-  "version": 1,
   "categories": [{ "id": "…", "name": "Work", "icon": "💼" }],
   "tasks": [{
     "id": "…", "categoryId": "…", "title": "Finish project proposal",
-    "status": "todo | progress | done", "done": false, "doneAt": null,
+    "status": "todo | progress | done", "doneAt": null,
     "date": "2026-09-24", "time": "11:00", "priority": "high | medium | low | none",
     "description": "", "notes": "",
     "subtasks": [{ "id": "…", "text": "Outline key points", "done": true }],

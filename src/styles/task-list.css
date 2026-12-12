@@ -24,11 +24,12 @@
 @keyframes taskOut { to { opacity: 0; transform: translateX(24px); height: 0; padding-top: 0; padding-bottom: 0; margin: 0; } }
 .task.no-enter-animation { animation: none; }
 .task.dragging { opacity: .35; }
-.task.drop-above::before, .task.drop-below::after {
-  content: ""; position: absolute; left: 12px; right: 12px; height: 2px; background: var(--accent); border-radius: 2px;
+.task.drop-before::before, .task.drop-after::after {
+  content: ""; position: absolute; left: 12px; right: 12px; height: 2px; background: var(--green); border-radius: 2px;
+  animation: pop .25s var(--spring);
 }
-.task.drop-above::before { top: -1px; }
-.task.drop-below::after { bottom: -1px; }
+.task.drop-before::before { top: -1px; }
+.task.drop-after::after { bottom: -1px; }
 
 .checkbox {
   position: relative;
@@ -61,12 +62,9 @@
 .done .task-title::after { width: 100%; }
 .task-meta { display: flex; gap: 8px; margin-top: 2px; font-size: 11.5px; color: var(--text-muted); align-items: center; }
 .task-meta:empty { display: none; }
-.task-meta .priority-dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+.priority-dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
 .task-meta .meta-item { display: inline-flex; align-items: center; gap: 4px; }
 .task-meta svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2; }
-.t-side { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; flex: none; }
-.t-time { font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
-.done .t-time { text-decoration: line-through; }
 .delete-button {
   width: 0; height: 24px; margin-left: -12px; border-radius: 7px; opacity: 0; flex: none; overflow: hidden;
   display: grid; place-items: center; color: var(--text-muted);
@@ -92,7 +90,8 @@
   transition: border-color .2s, box-shadow .2s;
 }
 .add-task:focus-within { border-color: var(--green-focus-ring); box-shadow: 0 0 0 4px color-mix(in srgb, var(--green) 10%, transparent); }
-.add-task .plus, .subtask-add .plus { font-size: 20px; font-weight: 300; color: var(--text-muted); line-height: 1; transition: transform .3s var(--spring), color .2s; }
+.add-task .plus { font-size: 20px; }
+.add-task .plus, .subtask-add .plus { font-weight: 300; color: var(--text-muted); line-height: 1; transition: transform .3s var(--spring), color .2s; }
 .add-task:focus-within .plus { transform: rotate(90deg); color: var(--green); }
 .add-task input { flex: 1; height: 100%; font-size: 14px; }
 .add-task input::placeholder, textarea::placeholder { color: var(--text-muted); }
@@ -126,5 +125,4 @@
 .empty.small .empty-icon { font-size: 22px; }
 
 .empty-actions { display: flex; justify-content: center; gap: 6px; margin-top: 12px; }
-
-.empty-actions button { flex: none; padding: 0 12px; }
+.empty-actions button { padding: 0 12px; }

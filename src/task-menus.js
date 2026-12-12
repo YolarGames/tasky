@@ -1,19 +1,19 @@
 import { showMenu } from './popup-menu.js';
 import { changeTaskStatus, deleteTask, duplicateTask, moveTaskToCategory, setTaskPriority } from './task-actions.js';
 import { openDetail } from './task-detail-panel.js';
-import { PRIORITIES, PRIORITY_ORDER, STATUSES, STATUS_ORDER, getTask, priorityOf, state } from './task-store.js';
+import { PRIORITIES, STATUSES, getTask, priorityOf, state } from './task-store.js';
 
 const statusIconHtml = (status) => `<span class="status-pill status-${status} icon-only"><span class="status-dot"></span></span>`;
-const priorityDotHtml = (priority) => `<span class="priority-dot" style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${PRIORITIES[priority].color}"></span>`;
+export const priorityDotHtml = (priority) => `<span class="priority-dot" style="background:${PRIORITIES[priority].color}"></span>`;
 
-const statusMenuItems = (task) => STATUS_ORDER.map((status) => ({
+const statusMenuItems = (task) => Object.keys(STATUSES).map((status) => ({
   icon: statusIconHtml(status),
   label: STATUSES[status].label,
   checked: task.status === status,
   onClick: () => changeTaskStatus(task.id, status),
 }));
 
-const priorityMenuItems = (task) => PRIORITY_ORDER.map((priority) => ({
+const priorityMenuItems = (task) => Object.keys(PRIORITIES).map((priority) => ({
   icon: priorityDotHtml(priority),
   label: PRIORITIES[priority].label,
   checked: priorityOf(task) === priority,

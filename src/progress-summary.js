@@ -1,12 +1,12 @@
 import { releaseFloatingHearts } from './celebration-effects.js';
 import { SCENES, getSceneIndex } from './daily-scenes.js';
 import { restartAnimation, select } from './element-helpers.js';
-import { getCurrentCategoryTasks, state } from './task-store.js';
+import { getCurrentCategoryTasks, isDone, state } from './task-store.js';
 
 const PERCENT = 100;
 export function renderProgressSummary(celebrate = false) {
   const categoryTasks = getCurrentCategoryTasks();
-  const completedCount = categoryTasks.filter((task) => task.done).length;
+  const completedCount = categoryTasks.filter(isDone).length;
   const percent = categoryTasks.length ? Math.round((completedCount / categoryTasks.length) * PERCENT) : 0;
   select('#progressSummary').textContent = categoryTasks.length ? `${completedCount} of ${categoryTasks.length} tasks completed` : 'No tasks yet';
   select('#progressFill').style.width = percent + '%';
@@ -19,10 +19,9 @@ export function renderProgressSummary(celebrate = false) {
     releaseFloatingHearts();
   }
   document.querySelectorAll('.tab[data-id]').forEach((tab) => {
-    const openCount = state.tasks.filter((task) => task.categoryId === tab.dataset.id && !task.done).length;
-    const countElement = tab.querySelector('.count');
-    if (countElement) countElement.textContent = openCount || '';
+    const openCount = state.tasks.filter((task) => task.categoryId === tab.dataset.id && !isDone(task)).length;
+    tab.querySelector('.count').textContent = openCount || '';
   });
-  const openCount = state.tasks.filter((task) => !task.done).length;
+  const openCount = state.tasks.filter((task) => !isDone(task)).length;
   select('#miniCount').textContent = openCount ? `· ${openCount} left` : '· all done 🌸';
 }

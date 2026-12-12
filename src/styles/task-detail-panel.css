@@ -10,11 +10,11 @@
   transition: opacity .22s var(--ease), transform .28s var(--ease);
 }
 body.side-left .detail-panel { border-left: 0; border-right: 1px solid var(--border-subtle); border-radius: 0 14px 0 0; transform: translateX(16px); }
-body.expanded .detail-panel { width: 380px; }
-body.expanded .card { width: 758px; }
+body.expanded .detail-panel { width: var(--detail-panel-width); }
+body.expanded .card { width: calc(var(--list-panel-width) + var(--detail-panel-width)); }
 body.open .detail-panel { opacity: 1; transform: none; }
 
-.detail-header, .detail-scroll { width: 380px; flex-shrink: 0; }
+.detail-header, .detail-scroll { width: var(--detail-panel-width); flex-shrink: 0; }
 .detail-header { display: flex; align-items: flex-start; gap: 2px; padding: 16px 12px 6px 22px; flex: none; }
 .detail-title {
   flex: 1; resize: none; overflow: hidden;
@@ -32,7 +32,6 @@ body.open .detail-panel { opacity: 1; transform: none; }
 .property-value { position: relative; padding: 4px 8px; margin-left: -8px; border-radius: 7px; color: var(--accent); font-weight: 500; transition: background .15s; }
 .property-value:hover { background: var(--hover-background); }
 .property-value.empty { color: var(--text-muted); font-weight: 400; }
-.property-value input[type="date"], .property-value input[type="time"] { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
 .property-value.overdue { color: var(--pink); }
 
 .chip { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 11px; border-radius: 99px; font-size: 12.5px; font-weight: 500; transition: transform .2s var(--spring); }
@@ -40,8 +39,8 @@ body.open .detail-panel { opacity: 1; transform: none; }
 .priority-medium { background: var(--amber-background); color: var(--amber); }
 .priority-low { background: var(--blue-background); color: var(--blue); }
 .priority-none { background: var(--hover-background); color: var(--text-muted); }
-#detailPriority { padding: 0; margin: 0; }
-#detailPriority:hover { background: none; }
+#detailPriority, #detailStatus { padding: 0; margin: 0; }
+#detailPriority:hover, #detailStatus:hover { background: none; }
 #detailPriority:hover .chip { transform: scale(1.05); }
 #detailPriority .chip svg { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 2.4; }
 
@@ -51,6 +50,3 @@ body.open .detail-panel { opacity: 1; transform: none; }
 .detail-notes { background: var(--background); border: 1px solid var(--border-subtle); border-radius: 12px; padding: 12px 14px; min-height: 80px; transition: border-color .2s, box-shadow .2s; }
 .detail-notes:focus { border-color: var(--selected-border); box-shadow: 0 0 0 4px color-mix(in srgb, var(--blue) 7%, transparent); }
 .detail-created { margin-top: 14px; font-size: 11.5px; }
-
-#detailStatus { padding: 0; margin: 0; }
-#detailStatus:hover { background: none; }

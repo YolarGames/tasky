@@ -1,12 +1,11 @@
 import { api } from './desktop-bridge.js';
 import { select } from './element-helpers.js';
+import { ICONS } from './icons.js';
 import { settings } from './machine-settings.js';
 import { closeDetail } from './task-detail-panel.js';
 import { EMPTY_LIST_HTML } from './task-list-view.js';
 import { showToast } from './toast.js';
 
-const ICON_EXPAND = '<svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-const ICON_COLLAPSE = '<svg viewBox="0 0 24 24"><path d="M5 12h14" stroke-width="2" stroke-linecap="round"/></svg>';
 const MIN_VISIBLE_TASKS = 3;
 const TASK_ROW_HEIGHT = 46;
 
@@ -21,7 +20,7 @@ function renderPinButton(pinned) {
   select('#pinButton').title = pinned ? 'Unpin (stop keeping on top)' : 'Keep on top';
 }
 
-export async function togglePin() {
+async function togglePin() {
   const pinned = await api.togglePin();
   renderPinButton(pinned);
   showToast(pinned ? '📌 Pinned — stays above other apps' : 'Unpinned — other apps can cover it');
@@ -33,7 +32,7 @@ async function toggleMini() {
   if (isMini) { document.body.classList.add('mini'); await api.setMini(true); }
   else { await api.setMini(false); document.body.classList.remove('mini'); }
   select('#miniButton').title = isMini ? 'Expand' : 'Collapse';
-  select('#miniButton').innerHTML = isMini ? ICON_EXPAND : ICON_COLLAPSE;
+  select('#miniButton').innerHTML = isMini ? ICONS.expand : ICONS.collapse;
 }
 
 function measureEmptyListHeight() {

@@ -26,6 +26,13 @@ let fullHeight = DEFAULT_HEIGHT;
 let minHeight = 0;
 let resizeDrag = null;
 
+const clamp = (value, min, max) => Math.max(min, Math.min(value, max));
+const keepFullHeightInWorkArea = (y, workArea) => clamp(y, workArea.y, workArea.y + workArea.height - fullHeight);
+
+function topRightPosition(workArea, width) {
+  return { x: workArea.x + workArea.width - width - SCREEN_MARGIN + SHADOW_GUTTER, y: workArea.y + SCREEN_MARGIN };
+}
+
 function workAreaFor(bounds) {
   return screen.getDisplayMatching(bounds).workArea;
 }
@@ -40,12 +47,10 @@ function createWindow() {
   const primaryWorkArea = screen.getPrimaryDisplay().workArea;
   fullHeight = preferences.height ? Math.min(preferences.height, primaryWorkArea.height) : Math.min(DEFAULT_HEIGHT, primaryWorkArea.height - SCREEN_MARGIN * 2);
 
-  let x = primaryWorkArea.x + primaryWorkArea.width - COLLAPSED_WIDTH - SCREEN_MARGIN + SHADOW_GUTTER;
-  let y = primaryWorkArea.y + SCREEN_MARGIN;
+  let { x, y } = topRightPosition(primaryWorkArea, COLLAPSED_WIDTH);
   if (preferences.bounds) {
     if (isOnConnectedScreen(preferences.bounds)) ({ x, y } = preferences.bounds);
-    const workArea = workAreaFor({ x, y, width: COLLAPSED_WIDTH, height: fullHeight });
-    y = Math.max(workArea.y, Math.min(y, workArea.y + workArea.height - fullHeight));
+    y = keepFullHeightInWorkArea(y, workAreaFor({ x, y, width: COLLAPSED_WIDTH, height: fullHeight }));
   }
 
   mainWindow = new BrowserWindow({
@@ -113,14 +118,8 @@ function showAndFocus() {
 }
 
 function toggleVisibility() {
-  if (!mainWindow) return;
   if (mainWindow.isVisible() && mainWindow.isFocused()) mainWindow.hide();
   else showAndFocus();
-}
-
-function quitApp() {
-  app.isQuitting = true;
-  app.quit();
 }
 
 function setPinned(pinned) {
@@ -131,11 +130,10 @@ function setPinned(pinned) {
 }
 
 function resetPosition() {
-  const workArea = screen.getPrimaryDisplay().workArea;
   const { height } = mainWindow.getBounds();
-  setBounds({ x: workArea.x + workArea.width - currentWidth() - SCREEN_MARGIN + SHADOW_GUTTER, y: workArea.y + SCREEN_MARGIN, height });
+  setBounds({ ...topRightPosition(screen.getPrimaryDisplay().workArea, currentWidth()), height });
   expandSide = 'left';
-  mainWindow.emit('moved');
+  rememberCollapsedPosition();
   mainWindow.show();
 }
 
@@ -143,8 +141,6 @@ function sideWithRoomToExpand(bounds) {
   const workArea = workAreaFor(bounds);
   return bounds.x + EXPANDED_WIDTH <= workArea.x + workArea.width ? 'right' : 'left';
 }
-
-const clamp = (value, min, max) => Math.max(min, Math.min(value, max));
 
 function followResizeDrag() {
   const { startBounds, startCursorY, workArea } = resizeDrag;
@@ -159,30 +155,19 @@ function registerWidgetWindowIpc({ onPinnedChanged }) {
   ipcMain.handle('win:expand-side', () => sideWithRoomToExpand(mainWindow.getBounds()));
 
   ipcMain.handle('win:set-expanded', (_event, expand) => {
+    if (expand === isExpanded) return;
     const bounds = mainWindow.getBounds();
-    if (expand && !isExpanded) {
-      expandSide = sideWithRoomToExpand(bounds);
-      isExpanded = true;
-      const x = expandSide === 'left' ? bounds.x - EXPANSION_WIDTH : bounds.x;
-      setBounds({ x, y: bounds.y, height: fullHeight });
-    } else if (!expand && isExpanded) {
-      isExpanded = false;
-      const x = expandSide === 'left' ? bounds.x + EXPANSION_WIDTH : bounds.x;
-      setBounds({ x, y: bounds.y, height: fullHeight });
-    }
-    return expandSide;
+    if (expand) expandSide = sideWithRoomToExpand(bounds);
+    isExpanded = expand;
+    const leftShift = expandSide === 'left' ? EXPANSION_WIDTH : 0;
+    setBounds({ x: expand ? bounds.x - leftShift : bounds.x + leftShift, y: bounds.y, height: fullHeight });
   });
 
   ipcMain.handle('win:set-mini', (_event, mini) => {
     isMini = mini;
     const bounds = mainWindow.getBounds();
-    let y = bounds.y;
-    if (!mini) {
-      const workArea = workAreaFor(bounds);
-      y = Math.max(workArea.y, Math.min(y, workArea.y + workArea.height - fullHeight));
-    }
+    const y = mini ? bounds.y : keepFullHeightInWorkArea(bounds.y, workAreaFor(bounds));
     setBounds({ x: bounds.x, y, height: mini ? MINI_HEIGHT : fullHeight });
-    return isMini;
   });
 
   ipcMain.on('win:set-min-height', (_event, height) => {
@@ -209,7 +194,7 @@ function registerWidgetWindowIpc({ onPinnedChanged }) {
   ipcMain.on('win:hide', () => mainWindow.hide());
   ipcMain.handle('win:toggle-pin', () => { setPinned(!preferences.pinned); onPinnedChanged(); return preferences.pinned; });
   ipcMain.handle('win:get-pin', () => !!preferences.pinned);
-  ipcMain.on('app:quit', quitApp);
+  ipcMain.on('app:quit', () => app.quit());
 }
 
-module.exports = { getMainWindow, createWindow, showAndFocus, toggleVisibility, quitApp, setPinned, resetPosition, registerWidgetWindowIpc };
+module.exports = { getMainWindow, createWindow, showAndFocus, toggleVisibility, setPinned, resetPosition, registerWidgetWindowIpc };

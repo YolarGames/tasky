@@ -8,7 +8,7 @@ import { showTimePicker } from './pickers/time-picker.js';
 import { renderSubtasks } from './subtask-list.js';
 import { rerenderTaskRow, statusPillHtml } from './task-list-view.js';
 import { showPriorityMenu, showStatusMenu, showTaskMenu } from './task-menus.js';
-import { PRIORITIES, getTask, priorityOf, recordChange } from './task-store.js';
+import { PRIORITIES, getTask, isDone, priorityOf, recordChange } from './task-store.js';
 
 const DETAIL_CLOSE_MS = 200;
 const DETAIL_SWAP_OPACITY = 0.4;
@@ -72,8 +72,6 @@ const fitDetailTextareas = () => ['#detailTitle', '#detailDescription', '#detail
 function fillDetail() {
   const task = getTask(openTaskId);
 
-  if (!task) return;
-
   showUnlessFocused(select('#detailTitle'), task.title);
   showUnlessFocused(select('#detailDescription'), task.description || '');
   showUnlessFocused(select('#detailNotes'), task.notes || '');
@@ -97,13 +95,13 @@ export function renderDateTime() {
   const task = getTask(openTaskId);
   select('#detailDateLabel').textContent = task.date ? formatDateForDisplay(task.date) : 'Empty';
   select('#detailDateButton').classList.toggle('empty', !task.date);
-  select('#detailDateButton').classList.toggle('overdue', !!task.date && !task.done && task.date < todayIsoDate());
+  select('#detailDateButton').classList.toggle('overdue', !!task.date && !isDone(task) && task.date < todayIsoDate());
   select('#detailTimeLabel').textContent = task.time ? formatTimeForDisplay(task.time) : 'Empty';
   select('#detailTimeButton').classList.toggle('empty', !task.time);
 }
 
 export function renderDetailStatus() {
-  const task = getTask(openTaskId); if (!task) return;
+  const task = getTask(openTaskId);
   select('#detailStatus').innerHTML = statusPillHtml(task.status, 'large');
 }
 

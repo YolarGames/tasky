@@ -1,11 +1,11 @@
 .card {
   position: relative;
   height: 100%;
-  width: 380px;
+  width: calc(var(--list-panel-width) + 2 * var(--card-border-width));
   flex: none;
   background: var(--background);
   border-radius: var(--card-radius);
-  border: 1px solid var(--window-border);
+  border: var(--card-border-width) solid var(--window-border);
   box-shadow: var(--shadow-window);
   display: flex;
   flex-direction: column;
@@ -24,7 +24,7 @@
   -webkit-app-region: drag;
 }
 .brand { display: flex; align-items: center; gap: 8px; font-weight: 650; font-size: 16px; letter-spacing: -.01em; }
-.logo { width: 22px; height: 22px; color: var(--green); transform-origin: 50% 90%; animation: sprout 4s ease-in-out infinite; }
+.logo { width: 22px; height: 22px; transform-origin: 50% 90%; animation: sprout 4s ease-in-out infinite; }
 @keyframes sprout { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
 .grip { margin: 0 auto; display: grid; grid-template-columns: repeat(2, 3px); gap: 3px; opacity: .35; padding: 6px; }
 .grip i { width: 3px; height: 3px; border-radius: 50%; background: var(--text); }
@@ -43,7 +43,7 @@ body.mini .resize-edge { display: none; }
   width: 30px; height: 30px; border-radius: 8px;
   display: grid; place-items: center; color: var(--text-secondary);
   transition: background .15s, color .15s, transform .15s var(--spring);
-  -webkit-app-region: no-drag; flex: none;
+  flex: none;
 }
 .icon-button svg { width: 16px; height: 16px; fill: currentColor; stroke: currentColor; }
 .icon-button:hover { background: var(--hover-background); color: var(--text); }
@@ -51,13 +51,13 @@ body.mini .resize-edge { display: none; }
 #pinButton svg { stroke: none; transition: transform .3s var(--spring); }
 #pinButton.on { color: var(--pink); }
 #pinButton.on svg { transform: rotate(-30deg); }
-#miniButton svg, #hideButton svg, #detailCloseButton svg { fill: none; }
+#miniButton svg, #hideButton svg, #detailCloseButton svg { fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
 .panes { flex: 1; min-height: 0; display: flex; }
 body.side-left .panes { flex-direction: row-reverse; }
 
 .list-panel {
-  width: 378px; flex: none;
+  width: var(--list-panel-width); flex: none;
   display: flex; flex-direction: column;
   padding: 0 14px 14px;
   min-height: 0;

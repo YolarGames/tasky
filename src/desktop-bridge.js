@@ -1,5 +1,4 @@
 import { applyChange } from './task-changes.js';
-import { togglePin } from './window-controls.js';
 
 const IN_APP = navigator.userAgent.includes('Electron');
 const BROWSER_PREVIEW_STORAGE_KEY = 'tasky';
@@ -25,8 +24,8 @@ export const api = window.tasky || (IN_APP ? null : {
   loadSettings: () => JSON.parse(localStorage.getItem(BROWSER_PREVIEW_SETTINGS_KEY)) ?? {},
   saveSettings: (settings) => localStorage.setItem(BROWSER_PREVIEW_SETTINGS_KEY, JSON.stringify(settings)),
   getExpandSide: async () => 'right',
-  setExpanded: async () => 'right',
-  setMini: async (mini) => mini,
+  setExpanded: async () => {},
+  setMini: async () => {},
   setMinHeight: () => {},
   startResize: () => {},
   endResize: () => {},

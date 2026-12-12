@@ -1,6 +1,7 @@
 .menu:has(.calendar), .menu:has(.time-picker) { padding: 8px; }
 .calendar { width: 252px; }
 .quick-picks { display: flex; gap: 4px; margin-bottom: 8px; }
+.quick-picks button { flex: 1; }
 
 .calendar-header { display: flex; justify-content: space-between; align-items: center; padding: 2px 4px 6px; font-weight: 600; font-size: 13px; }
 .calendar-header .month-nav { width: 26px; height: 26px; border-radius: 7px; font-size: 16px; color: var(--text-secondary); transition: background .15s; }
