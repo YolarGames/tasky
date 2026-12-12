@@ -4,6 +4,7 @@ const path = require('path');
 const { log } = require('./activity-log');
 const { TEMP_SUFFIX, toJson, withRetries, writeFileAtomically } = require('./file-writing');
 const { preferences, savePreferences } = require('./preferences');
+const { applyChange } = require('../src/task-changes.js');
 
 const READ_RETRY_ATTEMPTS = 6;
 const ISO_DATE_LENGTH = 10;
@@ -19,7 +20,7 @@ const isTaskData = (data) => data && Array.isArray(data.categories) && Array.isA
 
 function loadData() {
   const result = loadDataFrom(getDataFolder());
-  if (result.status === 'ok') backupOnce(result.data);
+  if (result.status === 'ok') { backupOnce(result.data); lastKnownData = result.data; }
   if (result.status === 'empty' && preferences.dataDir) return { status: 'unavailable', dir: preferences.dataDir };
   return result;
 }
@@ -59,12 +60,37 @@ function backupOnce(data) {
   } catch (error) { log('backup failed:', error.message); }
 }
 
-let lastSavedData = null;
+let lastKnownData = null;
 
-function saveData(data) {
-  if (!isTaskData(data)) { log('save: rejected invalid data'); return false; }
-  lastSavedData = data;
-  try { writeFileAtomically(dataFolderPath(DATA_FILE_NAME), toJson(data)); return true; } catch { return false; }
+function readDataFile(dataFile) {
+  if (!fs.existsSync(dataFile)) { log('read: tasks file not found'); return { status: 'unavailable', dir: getDataFolder() }; }
+  try {
+    const data = withRetries(() => JSON.parse(fs.readFileSync(dataFile, 'utf8')), 'read ' + DATA_FILE_NAME, READ_RETRY_ATTEMPTS);
+    if (isTaskData(data)) return { status: 'ok', data };
+  } catch {}
+  log('read: tasks file could not be read');
+  return { status: 'error' };
+}
+
+function applyChangesToFile(changes) {
+  const dataFile = dataFolderPath(DATA_FILE_NAME);
+  const current = readDataFile(dataFile);
+  if (current.status !== 'ok') return current;
+  for (const change of changes) applyChange(current.data, change);
+  if (changes.length) {
+    try { writeFileAtomically(dataFile, toJson(current.data)); } catch { return { status: 'error' }; }
+  }
+  lastKnownData = current.data;
+  return current;
+}
+
+function createDataFile(data) {
+  const existing = loadData();
+  if (existing.status !== 'empty') return existing;
+  if (!isTaskData(data)) { log('create: rejected invalid data'); return { status: 'error' }; }
+  try { writeFileAtomically(dataFolderPath(DATA_FILE_NAME), toJson(data)); } catch { return { status: 'error' }; }
+  lastKnownData = data;
+  return { status: 'ok', data };
 }
 
 async function changeDataFolder(parentWindow) {
@@ -77,11 +103,11 @@ async function changeDataFolder(parentWindow) {
     return { status: 'error' };
   }
   if (found.status === 'empty') {
-    if (!lastSavedData) {
+    if (!lastKnownData) {
       await dialog.showMessageBox(parentWindow, { type: 'error', title: 'tasky', message: 'That folder has no tasks.', detail: `Your tasks haven't loaded yet, so there is nothing to copy into ${folder}.\n\nPick a folder that has a tasky.json.` });
       return { status: 'error' };
     }
-    try { writeFileAtomically(path.join(folder, DATA_FILE_NAME), toJson(lastSavedData)); } catch (error) {
+    try { writeFileAtomically(path.join(folder, DATA_FILE_NAME), toJson(lastKnownData)); } catch (error) {
       await dialog.showMessageBox(parentWindow, { type: 'error', title: 'tasky', message: 'Couldn’t save tasks in that folder.', detail: `${error.message}\n\nYour tasks are still saved in ${getDataFolder()}` });
       return { status: 'error' };
     }
@@ -89,22 +115,19 @@ async function changeDataFolder(parentWindow) {
   preferences.dataDir = folder;
   savePreferences();
   log('data folder:', folder, found.status === 'ok' ? '(loaded existing tasks)' : '(copied current tasks)');
-  if (found.status === 'ok') lastSavedData = found.data;
+  if (found.status === 'ok') lastKnownData = found.data;
   backedUpThisSession = false;
-  backupOnce(lastSavedData);
+  backupOnce(lastKnownData);
   return found.status === 'ok' ? { status: 'loaded', dir: folder, data: found.data } : { status: 'copied', dir: folder };
-}
-
-function saveLastSavedData() {
-  if (lastSavedData) saveData(lastSavedData);
 }
 
 function registerTaskStorageIpc() {
   ipcMain.handle('data:load', () => loadData());
-  ipcMain.on('data:save', (_event, data) => saveData(data));
-  ipcMain.on('data:save-sync', (event, data) => { event.returnValue = saveData(data); });
+  ipcMain.handle('data:create', (_event, data) => createDataFile(data));
+  ipcMain.handle('data:apply-changes', (_event, changes) => applyChangesToFile(changes));
+  ipcMain.on('data:apply-changes-sync', (event, changes) => { event.returnValue = applyChangesToFile(changes); });
   ipcMain.handle('data:change-folder', (event) => changeDataFolder(BrowserWindow.fromWebContents(event.sender)));
   ipcMain.on('app:open-data', () => shell.openPath(getDataFolder()));
 }
 
-module.exports = { saveLastSavedData, registerTaskStorageIpc };
+module.exports = { registerTaskStorageIpc };

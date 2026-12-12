@@ -4,7 +4,6 @@ const { log } = require('./activity-log');
 const { appIcon } = require('./app-icon');
 const { preferences, savePreferences } = require('./preferences');
 const { PROJECT_ROOT } = require('./project-root');
-const { saveLastSavedData } = require('./task-storage');
 
 const COLLAPSED_WIDTH = 400;
 const EXPANDED_WIDTH = 780;
@@ -84,7 +83,7 @@ function createWindow() {
       if (bridgeReloads++ < BRIDGE_RELOAD_ATTEMPTS) setTimeout(() => mainWindow.reload(), BRIDGE_RELOAD_BACKOFF_MS * bridgeReloads);
     }
   });
-  mainWindow.on('session-end', () => { log('windows session ending'); saveLastSavedData(); });
+  mainWindow.on('session-end', () => log('windows session ending'));
 
   mainWindow.on('moved', rememberCollapsedPosition);
 

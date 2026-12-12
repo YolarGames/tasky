@@ -59,6 +59,12 @@ export async function closeDetail() {
   await detailAnimation;
 }
 
+export function refreshDetail() {
+  if (!openTaskId) return;
+  if (!getTask(openTaskId)) return closeDetail();
+  fillDetail();
+}
+
 const fitDetailTextareas = () => ['#detailTitle', '#detailDescription', '#detailNotes'].forEach((selector) => fitTextareaHeight(select(selector)));
 
 function fillDetail() {

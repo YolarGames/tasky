@@ -2,8 +2,9 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('tasky', {
   load: () => ipcRenderer.invoke('data:load'),
-  save: (data) => ipcRenderer.send('data:save', data),
-  saveSync: (data) => ipcRenderer.sendSync('data:save-sync', data),
+  createData: (data) => ipcRenderer.invoke('data:create', data),
+  applyChanges: (changes) => ipcRenderer.invoke('data:apply-changes', changes),
+  applyChangesSync: (changes) => ipcRenderer.sendSync('data:apply-changes-sync', changes),
   changeDataFolder: () => ipcRenderer.invoke('data:change-folder'),
   loadSettings: () => ipcRenderer.sendSync('settings:load'),
   saveSettings: (settings) => ipcRenderer.send('settings:save', settings),

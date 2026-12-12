@@ -11,9 +11,9 @@ import { renderProgressSummary } from './progress-summary.js';
 import { changeTasksFolder, initSettingsMenu } from './settings-menu.js';
 import { initSubtaskList } from './subtask-list.js';
 import { initAddTaskForm } from './task-actions.js';
-import { initTaskDetailPanel } from './task-detail-panel.js';
+import { initTaskDetailPanel, refreshDetail } from './task-detail-panel.js';
 import { initTaskListView, renderTaskList } from './task-list-view.js';
-import { adoptData, createSampleData, enableSaving, saveNow, scheduleSave } from './task-store.js';
+import { adoptData, createSampleData, enableSaving, savePendingChangesNow, whenTasksReplacedFromFile } from './task-store.js';
 import { applyTheme, initTheme } from './theme.js';
 import { initWindowControls, renderDailyProgress } from './window-controls.js';
 
@@ -43,7 +43,6 @@ export function startWithData(data) {
     select('#brand').insertAdjacentHTML('beforeend', '<span class="mini-count" id="miniCount"></span>');
     setInterval(() => { renderGreeting(); renderScene(); }, CLOCK_REFRESH_MS);
   }
-  scheduleSave();
   renderAll();
 }
 
@@ -79,7 +78,8 @@ function waitForFolder(folder) {
 (async function init() {
   initTheme();
   if (!api) return;
-  window.addEventListener('beforeunload', saveNow);
+  window.addEventListener('beforeunload', savePendingChangesNow);
+  whenTasksReplacedFromFile(() => { renderAll(); refreshDetail(); });
   initPopupMenu();
   initDailyScenes();
   initTaskListView();
@@ -96,7 +96,8 @@ function waitForFolder(folder) {
     if (result.status !== 'error') break;
     await wait(LOAD_RETRY_BACKOFF_MS * (attempt + 1));
   }
+  if (result.status === 'empty') result = await api.createData(createSampleData());
   if (result.status === 'error') return showLoadError();
   if (result.status === 'unavailable') return waitForFolder(result.dir);
-  startWithData(result.status === 'ok' ? result.data : createSampleData());
+  startWithData(result.data);
 })();

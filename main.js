@@ -2,7 +2,7 @@ const { app, globalShortcut, ipcMain } = require('electron');
 const { log } = require('./main/activity-log');
 const { enableAutoStartOnFirstLaunch, getAutoStart, setAutoStart } = require('./main/auto-start');
 const { preferences, savePreferences } = require('./main/preferences');
-const { saveLastSavedData, registerTaskStorageIpc } = require('./main/task-storage');
+const { registerTaskStorageIpc } = require('./main/task-storage');
 const { buildTrayMenu, createTray } = require('./main/tray-menu');
 const { createWindow, getMainWindow, registerWidgetWindowIpc, showAndFocus, toggleVisibility } = require('./main/widget-window');
 
@@ -34,7 +34,7 @@ if (!app.requestSingleInstanceLock()) {
     globalShortcut.register(TOGGLE_VISIBILITY_SHORTCUT, toggleVisibility);
   });
 
-  app.on('before-quit', () => { app.isQuitting = true; saveLastSavedData(); });
+  app.on('before-quit', () => { app.isQuitting = true; });
   app.on('will-quit', () => globalShortcut.unregisterAll());
   app.on('window-all-closed', (event) => event.preventDefault());
 }

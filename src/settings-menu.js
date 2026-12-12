@@ -6,7 +6,7 @@ import { startWithData } from './startup.js';
 import { clearCompleted, focusAddTaskInput } from './task-actions.js';
 import { closeDetail, openTaskId, renderCreated, renderDateTime } from './task-detail-panel.js';
 import { renderTaskList } from './task-list-view.js';
-import { saveNow, state } from './task-store.js';
+import { savePendingChangesNow, state } from './task-store.js';
 import { createThemeMenuRow } from './theme.js';
 import { showToast } from './toast.js';
 import { renderDailyProgress } from './window-controls.js';
@@ -50,7 +50,7 @@ async function showSettingsMenu(event) {
 }
 
 export async function changeTasksFolder() {
-  saveNow();
+  savePendingChangesNow();
   const result = await api.changeDataFolder();
   if (result.status === 'canceled' || result.status === 'error') return;
   const folderName = result.dir.split(/[\\/]/).filter(Boolean).pop();

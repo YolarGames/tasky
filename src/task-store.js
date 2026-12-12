@@ -6,7 +6,6 @@ import { applyChange, recordRestoreSnapshots } from './task-changes.js';
 const RANDOM_ID_RADIX = 36;
 const RANDOM_ID_LENGTH = 8;
 export const createId = () => Math.random().toString(RANDOM_ID_RADIX).slice(2, 2 + RANDOM_ID_LENGTH);
-const SAVE_DELAY_MS = 250;
 export const STATUSES = {
   todo: { label: 'To do' },
   progress: { label: 'Doing' },
@@ -21,8 +20,10 @@ export const PRIORITIES = {
 };
 export const PRIORITY_ORDER = ['high', 'medium', 'low', 'none'];
 export let state = null;
-let saveTimer = null;
 let savingEnabled = false;
+let pendingChanges = [];
+let fileSyncInProgress = false;
+let onTasksReplacedFromFile = () => {};
 export function createSampleData() {
   const categories = [
     { id: createId(), name: 'Work', icon: '💼' },
@@ -59,20 +60,35 @@ export function createSampleData() {
     ],
   };
 }
-export function scheduleSave() {
-  if (!savingEnabled || !state) return;
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => api.save(state), SAVE_DELAY_MS);
-}
-export function saveNow() {
-  clearTimeout(saveTimer);
-  if (state && savingEnabled) (api.saveSync || api.save)(state);
-}
 export function recordChange(change) {
   applyChange(state, change);
   recordRestoreSnapshots(state, change);
-  scheduleSave();
+  pendingChanges.push(change);
+  syncWithFile();
 }
+export async function syncWithFile() {
+  if (!savingEnabled || fileSyncInProgress) return;
+  fileSyncInProgress = true;
+  const sentChanges = pendingChanges;
+  pendingChanges = [];
+  const result = await api.applyChanges(sentChanges);
+  fileSyncInProgress = false;
+  if (result.status !== 'ok') { pendingChanges = [...sentChanges, ...pendingChanges]; return; }
+  adoptFileData(result.data);
+  if (pendingChanges.length) syncWithFile();
+}
+function adoptFileData(data) {
+  pendingChanges.forEach((change) => applyChange(data, change));
+  normalizeTasks(data);
+  if (JSON.stringify(data) === JSON.stringify(state)) return;
+  adoptData(data);
+  onTasksReplacedFromFile();
+}
+export function savePendingChangesNow() {
+  if (!savingEnabled || !pendingChanges.length) return;
+  if (api.applyChangesSync(pendingChanges).status === 'ok') pendingChanges = [];
+}
+export function whenTasksReplacedFromFile(listener) { onTasksReplacedFromFile = listener; }
 export const lastIdOf = (items) => items.at(-1)?.id ?? null;
 export const idBeforeIndex = (items, index) => items[index - 1]?.id ?? null;
 export const getCategory = (id) => state.categories.find((category) => category.id === id);
@@ -80,12 +96,15 @@ export const getTask = (id) => state.tasks.find((task) => task.id === id);
 export const getCurrentCategoryTasks = () => state.tasks.filter((task) => task.categoryId === settings.activeCategoryId);
 export const categoryIndex = (id) => state.categories.findIndex((category) => category.id === id);
 export const priorityOf = (task) => task.priority || 'none';
-export function adoptData(data) {
-  state = data;
-  if (!getCategory(settings.activeCategoryId)) { settings.activeCategoryId = state.categories[0].id; saveSettings(); }
-  for (const task of state.tasks) {
+function normalizeTasks(data) {
+  for (const task of data.tasks) {
     if (!STATUSES[task.status]) task.status = task.done ? 'done' : 'todo';
     task.done = task.status === 'done';
   }
+}
+export function adoptData(data) {
+  state = data;
+  if (!getCategory(settings.activeCategoryId)) { settings.activeCategoryId = state.categories[0].id; saveSettings(); }
+  normalizeTasks(state);
 }
 export function enableSaving() { savingEnabled = true; }
