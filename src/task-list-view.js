@@ -5,7 +5,7 @@ import { select } from './element-helpers.js';
 import { escapeHtml } from './html-escaping.js';
 import { enableRowReordering } from './list-reordering.js';
 import { saveSettings, settings } from './machine-settings.js';
-import { deleteTask, toggleTaskDone } from './task-actions.js';
+import { clearCompleted, deleteTask, toggleTaskDone } from './task-actions.js';
 import { closeDetail, openDetail, openTaskId } from './task-detail-panel.js';
 import { showStatusMenu, showTaskMenu } from './task-menus.js';
 import { PRIORITIES, STATUSES, getCurrentCategoryTasks, getTask, priorityOf, recordChange, state } from './task-store.js';
@@ -16,6 +16,7 @@ export const EMPTY_LIST_HTML = `<li class="empty"><span class="empty-icon">🌱<
 const ICON_SUBTASKS = '<svg viewBox="0 0 24 24"><path d="M5 12l4 4 10-10"/></svg>';
 const ICON_NOTES = '<svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z M14 3v5h5 M9 13h7 M9 17h5"/></svg>';
 export const ICON_CLOSE = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+const ICON_BROOM = '<svg viewBox="0 0 24 24"><path transform="rotate(20 12 12)" d="M12 1v8 M8 9h8v3H8z M8 12l-3 9h14l-3-9 M10 16l-1 5 M14 16l1 5"/></svg>';
 export const ICON_CHECK = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 const STATUS_RANK = { progress: 0, todo: 1 };
 const PRIORITY_RANK = { high: 0, medium: 1, low: 2, none: 3 };
@@ -78,17 +79,27 @@ export function renderTaskList({ animate = false } = {}) {
   const openTasks = sortOpenTasks(categoryTasks);
   const completedTasks = categoryTasks.filter((task) => task.status === 'done').sort((first, second) => (second.doneAt || 0) - (first.doneAt || 0));
 
-  let html = openTasks.length
+  const openRowsHtml = openTasks.length
     ? openTasks.map((task, rowIndex) => taskRowHtml(task, rowIndex, animate)).join('')
     : `<li class="empty small"><span class="empty-icon">🌸</span>All caught up!</li>`;
-  if (completedTasks.length) {
-    html += `<li class="completed-toggle ${settings.showDone ? 'open' : ''}"><button id="completedToggle">
-      <svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>Completed<span class="completed-count">${completedTasks.length}</span></button></li>`;
-    if (settings.showDone) html += completedTasks.map((task, rowIndex) => taskRowHtml(task, rowIndex, animate)).join('');
+  const completedRowsHtml = settings.showDone ? completedTasks.map((task, rowIndex) => taskRowHtml(task, rowIndex, animate)).join('') : '';
+  const existingCompletedLine = list.querySelector('.completed-line');
+  if (completedTasks.length && existingCompletedLine) {
+    const previousCompletedLineTop = existingCompletedLine.getBoundingClientRect().top;
+    [...list.children].filter((child) => child !== existingCompletedLine).forEach((child) => child.remove());
+    existingCompletedLine.insertAdjacentHTML('beforebegin', openRowsHtml);
+    existingCompletedLine.insertAdjacentHTML('afterend', completedRowsHtml);
+    existingCompletedLine.querySelector('.completed-count').textContent = completedTasks.length;
+    existingCompletedLine.classList.toggle('open', settings.showDone);
+    if (animate) glideFromOffset(existingCompletedLine, 'Y', previousCompletedLineTop - existingCompletedLine.getBoundingClientRect().top, ROW_GLIDE_MS);
+  } else {
+    list.innerHTML = openRowsHtml + (completedTasks.length ? completedLineHtml(completedTasks.length) + completedRowsHtml : '');
   }
-  list.innerHTML = html;
   if (previousRowTops) glideRowsFrom(previousRowTops);
 }
+const completedLineHtml = (completedCount) => `<li class="completed-line ${settings.showDone ? 'open' : ''}"><button id="completedToggle" class="completed-toggle-button">
+      <svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>Completed<span class="completed-count">${completedCount}</span></button>
+      <button class="clear-completed-button" title="Clear completed in this list">${ICON_BROOM}</button></li>`;
 export function fadeOutRow(row, afterFade) {
   row.style.height = row.offsetHeight + 'px';
   row.classList.add('leaving');
@@ -144,6 +155,7 @@ export function initTaskListView() {
       saveSettings();
       return renderTaskList({ animate: true });
     }
+    if (event.target.closest('.clear-completed-button')) return clearCompleted();
     const row = event.target.closest('.task');
     if (!row) return;
     const taskId = row.dataset.id;

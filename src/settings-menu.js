@@ -3,7 +3,7 @@ import { select } from './element-helpers.js';
 import { saveSettings, settings } from './machine-settings.js';
 import { showMenu } from './popup-menu.js';
 import { startWithData } from './startup.js';
-import { clearCompleted, focusAddTaskInput } from './task-actions.js';
+import { focusAddTaskInput } from './task-actions.js';
 import { closeDetail, openTaskId, renderCreated, renderDateTime } from './task-detail-panel.js';
 import { renderTaskList } from './task-list-view.js';
 import { savePendingChangesNow, state } from './task-store.js';
@@ -37,7 +37,6 @@ async function showSettingsMenu(event) {
     ...(state ? [{ icon: '🕔', label: '24-hour time', checked: settings.use24HourTime, onClick: toggle24HourTime }] : []),
     ...(state ? [{ custom: createThemeMenuRow }] : []),
     { separator: true },
-    { icon: '🧹', label: 'Clear completed in this list', onClick: clearCompleted },
     { icon: '🗂️', label: 'Change tasks folder…', onClick: changeTasksFolder },
     { icon: '📁', label: 'Open data & backups folder', onClick: () => api.openDataFolder() },
     { separator: true },

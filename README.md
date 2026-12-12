@@ -94,7 +94,7 @@ Currently Windows only (x64). macOS/Linux builds are welcome as a PR: the app is
 | More task actions | Right-click a task (duplicate, move to list, priority, delete) |
 | Reorder tasks | They sort themselves: To do first, then In progress, high priority on top |
 | See completed tasks | Click **Completed** at the bottom of a list |
-| Clear completed tasks | **⋯** menu → Clear completed in this list |
+| Clear completed tasks | Hover **Completed** at the bottom of a list and click the broom |
 | Collapse to the header | Click **–** or double-click the top bar |
 | Move the widget | Drag the top bar |
 | Keep it on top of other windows | Click the pin 📌 |

@@ -105,7 +105,6 @@ export function setTaskPriority(taskId, priority) {
 export function clearCompleted() {
   const isCompletedInCurrentCategory = (task) => task.categoryId === settings.activeCategoryId && task.done;
   const removedTasks = state.tasks.filter(isCompletedInCurrentCategory);
-  if (!removedTasks.length) return showToast('Nothing to clear ✨');
   const tasksBefore = state.tasks.slice();
   removedTasks.forEach((task) => recordChange({ type: 'taskDeleted', taskId: task.id }));
   if (openTaskId && !getTask(openTaskId)) closeDetail();
