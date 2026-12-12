@@ -1,10 +1,14 @@
 import { parseIsoDate, toIsoDate, todayIsoDate } from '../date-time-format.js';
+import { api } from '../desktop-bridge.js';
 import { closeMenu, showMenu } from '../popup-menu.js';
 import { DAYS_PER_WEEK } from '../time-units.js';
 
 const CALENDAR_CELLS = 6 * DAYS_PER_WEEK;
-const WEEKDAY_LABELS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+const WEEKDAY_LABELS_FROM_SUNDAY = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
 export function showDatePicker(anchor, selectedIsoDate, onPick) {
+  const firstWeekdayFromSunday = new Intl.Locale(api.systemLocale).getWeekInfo().firstDay % DAYS_PER_WEEK;
+  const weekdayLabels = [...WEEKDAY_LABELS_FROM_SUNDAY.slice(firstWeekdayFromSunday), ...WEEKDAY_LABELS_FROM_SUNDAY.slice(0, firstWeekdayFromSunday)];
+  const daysSinceWeekStart = (date) => (date.getDay() - firstWeekdayFromSunday + DAYS_PER_WEEK) % DAYS_PER_WEEK;
   const shownMonth = selectedIsoDate ? parseIsoDate(selectedIsoDate) : new Date();
   shownMonth.setDate(1);
   const container = document.createElement('div');
@@ -12,7 +16,7 @@ export function showDatePicker(anchor, selectedIsoDate, onPick) {
   const today = todayIsoDate();
   const isoDateInDays = (days) => { const date = new Date(); date.setDate(date.getDate() + days); return toIsoDate(date); };
   const draw = (monthStep = 0) => {
-    const firstCell = new Date(shownMonth); firstCell.setDate(1 - firstCell.getDay());
+    const firstCell = new Date(shownMonth); firstCell.setDate(1 - daysSinceWeekStart(firstCell));
     let cellsHtml = '';
     for (let cellIndex = 0; cellIndex < CALENDAR_CELLS; cellIndex++) {
       const date = new Date(firstCell); date.setDate(firstCell.getDate() + cellIndex);
@@ -34,7 +38,7 @@ export function showDatePicker(anchor, selectedIsoDate, onPick) {
         <div><button class="month-nav" data-month-step="-1">‹</button><button class="month-nav" data-month-step="1">›</button></div>
       </div>
       <div class="calendar-grid ${slideClass}">
-        ${WEEKDAY_LABELS.map((weekday) => `<span class="weekday">${weekday}</span>`).join('')}${cellsHtml}
+        ${weekdayLabels.map((weekday) => `<span class="weekday">${weekday}</span>`).join('')}${cellsHtml}
       </div>
       <div class="picker-footer"><button class="clear-button">Clear</button></div>`;
     container.querySelectorAll('[data-date]').forEach((button) => button.onclick = () => { closeMenu(); onPick(button.dataset.date); });
