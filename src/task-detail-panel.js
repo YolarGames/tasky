@@ -6,7 +6,7 @@ import { settings } from './machine-settings.js';
 import { showDatePicker } from './pickers/date-picker.js';
 import { showTimePicker } from './pickers/time-picker.js';
 import { renderSubtasks } from './subtask-list.js';
-import { rerenderTaskRow, statusPillHtml } from './task-list-view.js';
+import { updateTaskRow, statusPillHtml } from './task-list-view.js';
 import { showPriorityMenu, showStatusMenu, showTaskMenu } from './task-menus.js';
 import { PRIORITIES, getTask, isDone, priorityOf, recordChange } from './task-store.js';
 
@@ -121,7 +121,7 @@ function bindDetailTextField(selector, field) {
     if (textarea.value === textWhenFocused) { textarea.value = task[field] ?? ''; fitTextareaHeight(textarea); return; }
     const text = field === 'title' ? textarea.value.replace(/\n/g, ' ') : textarea.value;
     recordChange({ type: 'taskUpdated', taskId: openTaskId, fields: { [field]: text } });
-    rerenderTaskRow(openTaskId);
+    updateTaskRow(openTaskId);
   });
 }
 
@@ -139,7 +139,7 @@ export function acceptFocusedField() {
 function updateOpenTaskSchedule(fields) {
   recordChange({ type: 'taskUpdated', taskId: openTaskId, fields });
   renderDateTime();
-  rerenderTaskRow(openTaskId);
+  updateTaskRow(openTaskId);
 }
 
 export function initTaskDetailPanel() {

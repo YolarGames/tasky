@@ -1,7 +1,7 @@
 import { glideFromOffset } from './animation-timing.js';
 import { clearTabDropIntoMarks } from './category-tabs.js';
 import { formatDateForDisplay, formatTimeForDisplay, todayIsoDate } from './date-time-format.js';
-import { select } from './element-helpers.js';
+import { elementFromHtml, select } from './element-helpers.js';
 import { escapeHtml } from './html-escaping.js';
 import { ICONS } from './icons.js';
 import { enableRowReordering } from './list-reordering.js';
@@ -21,7 +21,7 @@ const ROW_LEAVE_MS = 260;
 export function statusPillHtml(status, extraClass = '') {
   return `<button class="status-pill status-${status} ${extraClass}"><span class="status-dot"></span>${STATUSES[status].label}</button>`;
 }
-function taskRowHtml(task, rowIndex, skipEnterAnimation = false) {
+function taskRowHtml(task) {
   const completedSubtasks = task.subtasks.filter((subtask) => subtask.done).length;
   const metaItems = [];
   const priority = priorityOf(task);
@@ -32,7 +32,7 @@ function taskRowHtml(task, rowIndex, skipEnterAnimation = false) {
   const when = [shownDate, formatTimeForDisplay(task.time)].filter(Boolean).join(', ');
   if (when) metaItems.push(`<span class="meta-item">${escapeHtml(when)}</span>`);
   return `
-    <li class="task ${isDone(task) ? 'done' : ''} ${task.id === openTaskId ? 'selected' : ''} ${skipEnterAnimation ? 'no-enter-animation' : ''}" data-id="${task.id}" draggable="true" style="--row-index:${rowIndex}">
+    <li class="task ${isDone(task) ? 'done' : ''} ${task.id === openTaskId ? 'selected' : ''}" data-id="${task.id}" draggable="true">
       <button class="checkbox" title="Complete">${ICONS.check}</button>
       <div class="task-body">
         <div class="task-title">${escapeHtml(task.title)}</div>
@@ -52,17 +52,47 @@ function sortOpenTasks(tasks) {
       firstOrder - secondOrder)
     .map(([task]) => task);
 }
-function measureRowTops() {
-  const rowTops = new Map();
-  document.querySelectorAll('#taskList .task').forEach((row) => rowTops.set(row.dataset.id, row.getBoundingClientRect().top));
-  return rowTops;
+const ALL_CAUGHT_UP_HTML = `<li class="empty small"><span class="empty-icon">🌸</span>All caught up!</li>`;
+const COMPLETED_LINE_HTML = `<li class="completed-line"><button id="completedToggle" class="completed-toggle-button">
+      <svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>Completed<span class="completed-count"></span></button>
+      <button class="clear-completed-button" title="Clear completed in this list">${ICONS.broom}</button></li>`;
+function createTaskRow(task, rowIndex) {
+  const row = elementFromHtml(taskRowHtml(task));
+  row.style.setProperty('--row-index', rowIndex);
+  return row;
 }
-function glideRowsFrom(previousRowTops) {
-  document.querySelectorAll('#taskList .task').forEach((row) => {
-    const previousTop = previousRowTops.get(row.dataset.id);
-    if (previousTop == null) { row.classList.remove('no-enter-animation'); return; }
-    const offsetY = previousTop - row.getBoundingClientRect().top;
-    glideFromOffset(row, 'Y', offsetY, ROW_GLIDE_MS);
+function applyTaskToRow(row, task) {
+  const freshRow = elementFromHtml(taskRowHtml(task));
+  row.classList.toggle('done', isDone(task));
+  row.classList.toggle('selected', task.id === openTaskId);
+  const body = row.querySelector('.task-body');
+  const freshBody = freshRow.querySelector('.task-body');
+  if (!body.isEqualNode(freshBody)) body.replaceWith(freshBody);
+  const pill = row.querySelector('.status-pill');
+  if (!pill.classList.contains(`status-${task.status}`)) pill.replaceWith(freshRow.querySelector('.status-pill'));
+}
+function completedLineFor(list, completedCount) {
+  const line = list.querySelector(':scope > .completed-line') ?? elementFromHtml(COMPLETED_LINE_HTML);
+  line.querySelector('.completed-count').textContent = completedCount;
+  line.classList.toggle('open', settings.showDone);
+  return line;
+}
+function arrangeListChildren(list, children) {
+  const wantedChildren = new Set(children);
+  [...list.children].filter((child) => !wantedChildren.has(child)).forEach((child) => child.remove());
+  children.forEach((child, childIndex) => {
+    const childInPlace = list.children[childIndex] ?? null;
+    if (childInPlace === child) return;
+    if (child.isConnected) list.moveBefore(child, childInPlace);
+    else list.insertBefore(child, childInPlace);
+  });
+}
+function measureChildTops(list) {
+  return new Map([...list.children].map((child) => [child, child.getBoundingClientRect().top]));
+}
+function glideChildrenFrom(previousTops) {
+  previousTops.forEach((previousTop, child) => {
+    if (child.isConnected) glideFromOffset(child, 'Y', previousTop - child.getBoundingClientRect().top, ROW_GLIDE_MS);
   });
 }
 export function renderTaskList({ animate = false } = {}) {
@@ -72,31 +102,22 @@ export function renderTaskList({ animate = false } = {}) {
     list.innerHTML = EMPTY_LIST_HTML;
     return;
   }
-  const previousRowTops = animate ? measureRowTops() : null;
+  const previousTops = animate ? measureChildTops(list) : null;
   const openTasks = sortOpenTasks(categoryTasks);
   const completedTasks = categoryTasks.filter(isDone).sort((first, second) => (second.doneAt || 0) - (first.doneAt || 0));
-
-  const openRowsHtml = openTasks.length
-    ? openTasks.map((task, rowIndex) => taskRowHtml(task, rowIndex, animate)).join('')
-    : `<li class="empty small"><span class="empty-icon">🌸</span>All caught up!</li>`;
-  const completedRowsHtml = settings.showDone ? completedTasks.map((task, rowIndex) => taskRowHtml(task, rowIndex, animate)).join('') : '';
-  const existingCompletedLine = list.querySelector('.completed-line');
-  if (completedTasks.length && existingCompletedLine) {
-    const previousCompletedLineTop = existingCompletedLine.getBoundingClientRect().top;
-    [...list.children].filter((child) => child !== existingCompletedLine).forEach((child) => child.remove());
-    existingCompletedLine.insertAdjacentHTML('beforebegin', openRowsHtml);
-    existingCompletedLine.insertAdjacentHTML('afterend', completedRowsHtml);
-    existingCompletedLine.querySelector('.completed-count').textContent = completedTasks.length;
-    existingCompletedLine.classList.toggle('open', settings.showDone);
-    if (animate) glideFromOffset(existingCompletedLine, 'Y', previousCompletedLineTop - existingCompletedLine.getBoundingClientRect().top, ROW_GLIDE_MS);
-  } else {
-    list.innerHTML = openRowsHtml + (completedTasks.length ? completedLineHtml(completedTasks.length) + completedRowsHtml : '');
-  }
-  if (previousRowTops) glideRowsFrom(previousRowTops);
+  const existingRows = new Map([...list.querySelectorAll(':scope > .task')].map((row) => [row.dataset.id, row]));
+  const rowFor = (task, rowIndex) => {
+    const existingRow = existingRows.get(task.id);
+    if (!existingRow) return createTaskRow(task, rowIndex);
+    applyTaskToRow(existingRow, task);
+    return existingRow;
+  };
+  const openChildren = openTasks.length ? openTasks.map(rowFor) : [list.querySelector(':scope > .empty.small') ?? elementFromHtml(ALL_CAUGHT_UP_HTML)];
+  const completedChildren = completedTasks.length ? [completedLineFor(list, completedTasks.length)] : [];
+  const completedRows = completedTasks.length && settings.showDone ? completedTasks.map(rowFor) : [];
+  arrangeListChildren(list, [...openChildren, ...completedChildren, ...completedRows]);
+  if (previousTops) glideChildrenFrom(previousTops);
 }
-const completedLineHtml = (completedCount) => `<li class="completed-line ${settings.showDone ? 'open' : ''}"><button id="completedToggle" class="completed-toggle-button">
-      <svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>Completed<span class="completed-count">${completedCount}</span></button>
-      <button class="clear-completed-button" title="Clear completed in this list">${ICONS.broom}</button></li>`;
 export function fadeOutRow(row, afterFade) {
   row.style.height = row.offsetHeight + 'px';
   row.classList.add('leaving');
@@ -113,13 +134,10 @@ export function scheduleResort(taskId, delay = 0) {
     else renderTaskList({ animate: true });
   }, delay);
 }
-export function rerenderTaskRow(taskId) {
-  const task = getTask(taskId);
+export function updateTaskRow(taskId) {
   const row = getTaskRow(taskId);
-  if (!task || !row) return;
-  const template = document.createElement('div');
-  template.innerHTML = taskRowHtml(task, 0, true).trim();
-  row.replaceWith(template.firstChild);
+  if (!row) return;
+  applyTaskToRow(row, getTask(taskId));
 }
 const taskListElement = select('#taskList');
 const canReorderOnto = (dragged, target) =>

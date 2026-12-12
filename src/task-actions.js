@@ -5,7 +5,7 @@ import { settings } from './machine-settings.js';
 import { renderProgressSummary } from './progress-summary.js';
 import { parseQuickAddText } from './quick-add-parser.js';
 import { closeDetail, openTaskId, renderDetailPriority, renderDetailStatus } from './task-detail-panel.js';
-import { fadeOutRow, getTaskRow, renderTaskList, rerenderTaskRow, scheduleResort, statusPillHtml } from './task-list-view.js';
+import { fadeOutRow, getTaskRow, renderTaskList, updateTaskRow, scheduleResort, statusPillHtml } from './task-list-view.js';
 import { createId, getCategory, getTask, idBeforeIndex, isDone, lastIdOf, recordChange, state } from './task-store.js';
 import { showToast } from './toast.js';
 import { refreshAfterChange } from './view-refresh.js';
@@ -75,7 +75,7 @@ export function setTaskPriority(taskId, priority) {
   if (task.priority === priority) return;
   recordChange({ type: 'taskUpdated', taskId, fields: { priority } });
   if (openTaskId === taskId) renderDetailPriority();
-  rerenderTaskRow(taskId);
+  updateTaskRow(taskId);
   scheduleResort(taskId, RESORT_DELAY_AFTER_CHANGE_MS);
 }
 export function clearCompleted() {

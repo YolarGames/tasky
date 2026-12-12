@@ -4,7 +4,7 @@ import { escapeHtml } from './html-escaping.js';
 import { ICONS } from './icons.js';
 import { enableRowReordering } from './list-reordering.js';
 import { isBeingEdited, openTaskId } from './task-detail-panel.js';
-import { rerenderTaskRow } from './task-list-view.js';
+import { updateTaskRow } from './task-list-view.js';
 import { createId, getTask, lastIdOf, recordChange } from './task-store.js';
 
 const subtaskListElement = select('#detailSubtasks');
@@ -13,7 +13,7 @@ const subtaskCountText = (task) => `${task.subtasks.filter((subtask) => subtask.
 
 function refreshSubtasksAfterChange() {
   renderSubtasks();
-  rerenderTaskRow(openTaskId);
+  updateTaskRow(openTaskId);
 }
 
 export function renderSubtasks() {
@@ -88,7 +88,7 @@ export function initSubtaskList() {
       checkbox.classList.toggle('on', subtask.done);
       popCheckbox(checkbox, subtask.done);
       select('#detailSubtaskCount').textContent = subtaskCountText(task);
-      rerenderTaskRow(openTaskId);
+      updateTaskRow(openTaskId);
     } else if (event.target.closest('.delete-button')) {
       recordChange({ type: 'subtaskDeleted', taskId: openTaskId, subtaskId: subtask.id });
       refreshSubtasksAfterChange();

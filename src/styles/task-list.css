@@ -22,7 +22,6 @@
 .task.selected { background: var(--selected-background); box-shadow: inset 0 0 0 1px var(--selected-border); }
 .task.leaving { animation: taskOut .28s var(--ease) forwards; }
 @keyframes taskOut { to { opacity: 0; transform: translateX(24px); height: 0; padding-top: 0; padding-bottom: 0; margin: 0; } }
-.task.no-enter-animation { animation: none; }
 .task.dragging { opacity: .35; }
 .task.drop-before::before, .task.drop-after::after {
   content: ""; position: absolute; left: 12px; right: 12px; height: 2px; background: var(--green); border-radius: 2px;
