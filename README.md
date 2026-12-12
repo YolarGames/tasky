@@ -104,12 +104,14 @@ Currently Windows only (x64). macOS/Linux builds are welcome as a PR: the app is
 
 ## 🔒 Your data, your machine
 
-Everything is saved to `tasky.json` in your tasks folder as you go (writes are debounced by 250 ms and flushed when the app quits or Windows signs out). The tasks folder is `%APPDATA%\tasky\` unless you choose another one. Nothing leaves your machine.
+Every change is saved to `tasky.json` in your tasks folder as you make it. Typed text is saved when you leave the field (or press Enter in the title and subtasks, Ctrl+Enter in the description and notes). The tasks folder is `%APPDATA%\tasky\` unless you choose another one. Nothing leaves your machine.
 
 - A rolling backup (`tasky.bak.json`) is made every time the app starts, plus one dated backup per day for the last 7 days in the `backups\` folder next to it
 - **⋯** menu or tray → **Change tasks folder…** picks another folder. If it already has a `tasky.json`, tasky loads it; otherwise your current tasks are written there. The old file is left untouched.
 - If a chosen folder isn't there yet at start-up (e.g. a Google Drive or OneDrive folder whose app hasn't started), tasky shows "Loading your tasks..." and waits up to 2 minutes for it. It never saves until your tasks have loaded, so it can't overwrite them with an empty list.
 - **⋯** menu → **Open data & backups folder** takes you straight there
+- Several PCs can share one tasks folder (e.g. Google Drive or OneDrive). A save reads `tasky.json`, applies only the changes made on this PC since the last save, and writes the result, so changes made on another PC are kept. If both PCs changed the same field, the change saved last wins. tasky re-reads the file when its window gets focus, when the PC wakes, and every 60 seconds while it is in the background.
+- Display settings (theme, daily progress, 24-hour time, show completed and the current list) belong to each PC and are not stored in the tasks folder
 - Uninstalling does **not** delete your tasks
 - If the data file exists but can't be read, tasky tries the temp file and the rolling backup, and if all fail it shows an error instead of overwriting your file with a fresh one
 
@@ -124,37 +126,37 @@ tasky is a standard three-part Electron app.
  │  Persistence: tasky.json, backups/ (tasks folder); window.json, tasky.log  │
  │  Auto-start: app.setLoginItemSettings   Single-instance lock               │
  └──────────────▲───────────────────────────────────────────────┬─────────────┘
-                │ ipcMain handlers (data:*, win:*, app:*)        │ 'pinned-changed'
+                │ ipcMain handlers (data:*, win:*, app:*)        │ 'pinned-changed', 'data:refresh-requested'
  ┌──────────────┴──────────── preload.js ───────────────────────▼─────────────┐
- │  contextBridge exposes window.tasky = { load, save, saveSync, setExpanded, │
- │  setMini, togglePin, getAutoStart, setAutoStart, openDataFolder, quit, ...}│
+ │  contextBridge exposes window.tasky = { load, applyChanges, setExpanded,   │
+ │  setMini, togglePin, loadSettings, saveSettings, openDataFolder, ...}      │
  └──────────────▲─────────────────────────────────────────────────────────────┘
                 │
  ┌──────────────┴─────── src/ (renderer: index.html, ES modules, styles/) ────┐
- │  state { version, activeCategoryId, categories[], tasks[] }                │
+ │  state { version, categories[], tasks[] }   settings (per PC)              │
  │  Tabs, task list, detail panel, menus, pickers, toasts, footer scenes      │
- │  scheduleSave() → debounced window.tasky.save(state)                       │
+ │  recordChange() → window.tasky.applyChanges(changes) → merged tasks        │
  └────────────────────────────────────────────────────────────────────────────┘
 ```
 
 **Main process (`main.js` and `main/`)** — `main.js` only runs the start-up sequence; each concern lives in its own module under `main/`.
 - Creates the widget window with `contextIsolation: true` and `nodeIntegration: false`, and resizes it as the detail panel opens (to the right if it fits on that screen, otherwise to the left) and in mini mode.
 - Owns all file access. Writes go to a `.tmp` file and are renamed into place; every file operation is retried with backoff because antivirus or indexing can briefly lock files right after Windows sign-in. If the rename stays blocked it falls back to writing in place.
-- Validates data before saving (it must contain `categories` and `tasks` arrays) and rejects anything else.
+- Saves by applying the changes sent by the UI to the `tasky.json` currently on disk, so it never writes an older copy over a newer one. Loading, quitting and Windows sign-out don't write the file.
+- Validates data before writing it (it must contain `categories` and `tasks` arrays) and rejects anything else.
 - Keeps a small log (`tasky.log`, rotated at 256 KB) for diagnosing start-up problems.
 - Reloads the renderer if the preload bridge is missing or the renderer process dies, so the UI never runs without the ability to save.
 - On first launch enables "Start with Windows"; if you move from a dev copy to the installed app it re-points start-up to the installed exe.
 
 **Preload (`preload.js`)** exposes a minimal `window.tasky` API over IPC; the renderer has no Node access.
 
-**Renderer (`src/`)** is split into ES modules, one per feature; `startup.js` loads the data and initialises them. `task-store.js` holds the whole app state in one object; the views render it with template strings and call `scheduleSave()` after every change. Task rows animate into their new sorted positions. When opened in a normal browser (outside Electron) it falls back to `localStorage`, which is handy for previewing UI changes: run `npm run preview`.
+**Renderer (`src/`)** is split into ES modules, one per feature; `startup.js` loads the data and initialises them. `task-store.js` holds the whole app state in one object; the views render it with template strings. Every edit goes through `recordChange()`, which applies a change (task, subtask or list added, updated, moved or deleted, from `task-changes.js`) and sends it to be applied to the file; the merged result from the file is shown afterwards. Task rows animate into their new sorted positions. When opened in a normal browser (outside Electron) it falls back to `localStorage`, which is handy for previewing UI changes: run `npm run preview`.
 
 **Data model** (`tasky.json`):
 
 ```json
 {
   "version": 1,
-  "activeCategoryId": "<category id>",
   "categories": [{ "id": "…", "name": "Work", "icon": "💼" }],
   "tasks": [{
     "id": "…", "categoryId": "…", "title": "Finish project proposal",
@@ -212,7 +214,9 @@ Make it your own: the code is short and readable on purpose. Fork it, re-theme i
 | `preload.js` | Context bridge exposing the `window.tasky` API to the UI |
 | `src/index.html` | Widget markup: header, tabs, task list, add box, detail panel, footer |
 | `src/startup.js` | Loads the tasks (or waits for the tasks folder) and starts every feature |
-| `src/task-store.js` | App state, ids, statuses, priorities and debounced saving |
+| `src/task-store.js` | App state, ids, statuses, priorities, and saving changes to the tasks file |
+| `src/task-changes.js` | The changes an edit can make and how each is applied, shared by the UI and the main process |
+| `src/machine-settings.js` | Display settings kept per PC |
 | `src/task-list-view.js`, `src/task-actions.js`, `src/task-menus.js` | Task rows and sorting, what you can do to a task, and its menus |
 | `src/task-detail-panel.js`, `src/subtask-list.js` | The detail panel and its subtasks |
 | `src/category-tabs.js` | The list tabs |
@@ -242,7 +246,7 @@ App settings always stay in the app's data folder (`%APPDATA%\tasky\`):
 
 | File | Contents |
 |---|---|
-| `window.json` | Widget position, pin state, auto-start preference and the chosen tasks folder |
+| `window.json` | Widget position, pin state, auto-start preference, the chosen tasks folder and display settings |
 | `tasky.log` | Start-up and save diagnostics |
 
 Build settings live in the `build` section of `package.json` (app ID `com.tasky.widget`, NSIS one-click, per-user, app data kept on uninstall, installer name `tasky-${version}.exe`). Window sizes are constants at the top of `main/widget-window.js` (`COLLAPSED_WIDTH`, `EXPANDED_WIDTH`, `MINI_HEIGHT`, `SCREEN_MARGIN`).
@@ -259,7 +263,8 @@ Have an idea or found a bug? [Open an issue](../../issues).
 ## 📝 Notes and limitations
 
 - Windows x64 only for now; the installer isn't code-signed, so SmartScreen will warn on first run.
-- Single device: there is no sync. Copy `tasky.json` to move your tasks to another PC.
+- No built-in sync. To use tasky on several PCs, point them all at the same synced folder (Google Drive, OneDrive, Dropbox).
+- Text you are typing is saved when you leave the field, so typing that is interrupted by a power cut or a crash is lost.
 - Due dates and times are for display and sorting context only; there are no reminders or notifications.
 - Only one copy of the app runs at a time; launching it again just shows the existing widget.
 
