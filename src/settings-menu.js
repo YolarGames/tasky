@@ -2,6 +2,7 @@ import { api } from './desktop-bridge.js';
 import { select } from './element-helpers.js';
 import { saveSettings, settings } from './machine-settings.js';
 import { showMenu } from './popup-menu.js';
+import { createSortingMenuRow } from './sorting-menu-row.js';
 import { startWithData } from './startup.js';
 import { focusAddTaskInput } from './task-actions.js';
 import { closeDetail, openTaskId, renderCreated, renderDateTime } from './task-detail-panel.js';
@@ -37,6 +38,9 @@ async function showSettingsMenu(event) {
       { icon: '☀️', label: 'Show daily progress', checked: settings.showDailyProgress, onClick: toggleDailyProgress },
       { icon: '🕔', label: '24-hour time', checked: settings.use24HourTime, onClick: toggle24HourTime },
       { custom: createThemeMenuRow },
+      { separator: true },
+      { label: 'Sorting', header: true },
+      { custom: createSortingMenuRow },
     ] : []),
     { separator: true },
     { icon: '🗂️', label: 'Change tasks folder…', onClick: changeTasksFolder },
