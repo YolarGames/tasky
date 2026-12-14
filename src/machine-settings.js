@@ -5,7 +5,7 @@ function systemUses24HourTime() {
   return hourCycle === 'h23' || hourCycle === 'h24';
 }
 
-const firstInstallSettings = () => ({ showDailyProgress: true, use24HourTime: systemUses24HourTime(), showDone: false });
+const firstInstallSettings = () => ({ showDailyProgress: true, use24HourTime: systemUses24HourTime(), showDone: false, sortBy: { status: true, priority: true, dateTime: true } });
 
 export const settings = api ? { ...firstInstallSettings(), ...api.loadSettings() } : {};
 export const saveSettings = () => api.saveSettings(settings);

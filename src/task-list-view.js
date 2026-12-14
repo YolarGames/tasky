@@ -10,12 +10,11 @@ import { clearCompleted, deleteTask, toggleTaskDone } from './task-actions.js';
 import { closeDetail, openDetail, openTaskId } from './task-detail-panel.js';
 import { priorityDotHtml, showStatusMenu, showTaskMenu } from './task-menus.js';
 import { PRIORITIES, STATUSES, getCurrentCategoryTasks, getTask, isDone, priorityOf, recordChange, state } from './task-store.js';
+import { sortOpenTasks } from './task-sorting.js';
 import { refreshAfterChange } from './view-refresh.js';
 
 export const getTaskRow = (id) => document.querySelector(`.task[data-id="${id}"]`);
 export const EMPTY_LIST_HTML = `<li class="empty"><span class="empty-icon">🌱</span>Nothing here yet.<br/>Add your first task below.</li>`;
-const STATUS_RANK = { progress: 0, todo: 1 };
-const priorityRank = (task) => Object.keys(PRIORITIES).indexOf(priorityOf(task));
 const ROW_GLIDE_MS = 420;
 const ROW_LEAVE_MS = 260;
 export function statusPillHtml(status, extraClass = '') {
@@ -41,16 +40,6 @@ function taskRowHtml(task) {
       ${statusPillHtml(task.status)}
       <button class="delete-button" title="Delete">${ICONS.close}</button>
     </li>`;
-}
-function sortOpenTasks(tasks) {
-  return tasks
-    .filter((task) => !isDone(task))
-    .map((task, addedOrder) => [task, addedOrder])
-    .sort(([first, firstOrder], [second, secondOrder]) =>
-      STATUS_RANK[first.status] - STATUS_RANK[second.status] ||
-      priorityRank(first) - priorityRank(second) ||
-      firstOrder - secondOrder)
-    .map(([task]) => task);
 }
 const ALL_CAUGHT_UP_HTML = `<li class="empty small"><span class="empty-icon">🌸</span>All caught up!</li>`;
 const COMPLETED_LINE_HTML = `<li class="completed-line"><button id="completedToggle" class="completed-toggle-button">
