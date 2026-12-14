@@ -30,7 +30,7 @@ function taskRowHtml(task) {
   if (task.notes || task.description) metaItems.push(`<span class="meta-item">${ICONS.notes}</span>`);
   const shownDate = task.date && task.date !== todayIsoDate() ? formatDateForDisplay(task.date) : '';
   const when = [shownDate, formatTimeForDisplay(task.time)].filter(Boolean).join(', ');
-  if (when) metaItems.push(`<span class="meta-item ${isOverdue(task) ? 'overdue' : ''}">${escapeHtml(when)}</span>`);
+  if (when) metaItems.push(`<span class="${isOverdue(task) ? 'meta-item overdue' : 'meta-item'}">${escapeHtml(when)}</span>`);
   return `
     <li class="task ${isDone(task) ? 'done' : ''} ${task.id === openTaskId ? 'selected' : ''}" data-id="${task.id}" draggable="true">
       <button class="checkbox" title="Complete">${ICONS.check}</button>

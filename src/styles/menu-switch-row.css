@@ -1,0 +1,14 @@
+.menu-switch-row { cursor: default; }
+.menu-switch-row:hover { background: none; }
+.menu-switch-row button {
+  height: 24px; border-radius: 7px;
+  background: var(--background); border: 1px solid var(--border-subtle); transition: background .15s, border-color .15s;
+}
+.menu-switch-row button:hover { background: var(--hover-background); }
+.menu-switch-row button.on { background: var(--green-background); border-color: var(--green-border); }
+
+.theme-switch { margin-left: auto; display: flex; gap: 3px; }
+.theme-switch button { width: 30px; display: grid; place-items: center; font-size: 13px; }
+
+.sorting-row { gap: 3px; }
+.sorting-row button { flex: 1; padding: 0 8px; font-size: 12px; white-space: nowrap; }

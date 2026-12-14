@@ -1,8 +1,0 @@
-.sorting-row { cursor: default; gap: 3px; }
-.sorting-row:hover { background: none; }
-.sorting-row button {
-  flex: 1; height: 24px; padding: 0 8px; border-radius: 7px; font-size: 12px; white-space: nowrap;
-  background: var(--background); border: 1px solid var(--border-subtle); transition: background .15s, border-color .15s;
-}
-.sorting-row button:hover { background: var(--hover-background); }
-.sorting-row button.on { background: var(--green-background); border-color: var(--green-border); }

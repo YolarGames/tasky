@@ -14,7 +14,7 @@ function setTheme(theme) {
 
 export function createThemeMenuRow() {
   const row = document.createElement('div');
-  row.className = 'menu-item theme-row';
+  row.className = 'menu-item menu-switch-row';
   row.innerHTML = `<span class="menu-item-icon">🎨</span><span>Theme</span>
     <span class="theme-switch">${THEMES.map((theme) => `<button data-theme-option="${theme.name}">${theme.icon}</button>`).join('')}</span>`;
   const paint = () => row.querySelectorAll('[data-theme-option]').forEach((button) => button.classList.toggle('on', button.dataset.themeOption === getCurrentTheme()));
