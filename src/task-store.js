@@ -2,6 +2,7 @@ import { todayIsoDate } from './date-time-format.js';
 import { api } from './desktop-bridge.js';
 import { saveSettings, settings } from './machine-settings.js';
 import { applyChange, recordRestoreSnapshots } from './task-changes.js';
+import { scheduleTaskReminders } from './task-reminders.js';
 
 const RANDOM_ID_RADIX = 36;
 const RANDOM_ID_LENGTH = 8;
@@ -60,6 +61,7 @@ export function createSampleData() {
 export function recordChange(change) {
   applyChange(state, change);
   recordRestoreSnapshots(state, change);
+  scheduleTaskReminders();
   pendingChanges.push(change);
   syncWithFile();
 }
@@ -96,5 +98,6 @@ export const isDone = (task) => task.status === 'done';
 export function adoptData(data) {
   state = data;
   if (!getCategory(settings.activeCategoryId)) { settings.activeCategoryId = state.categories[0].id; saveSettings(); }
+  scheduleTaskReminders();
 }
 export function enableSaving() { savingEnabled = true; }

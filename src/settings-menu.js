@@ -7,6 +7,7 @@ import { startWithData } from './startup.js';
 import { focusAddTaskInput } from './task-actions.js';
 import { closeDetail, openTaskId, renderCreated, renderDateTime } from './task-detail-panel.js';
 import { renderTaskList } from './task-list-view.js';
+import { scheduleTaskReminders } from './task-reminders.js';
 import { savePendingChangesNow, state } from './task-store.js';
 import { createThemeMenuRow } from './theme.js';
 import { showToast } from './toast.js';
@@ -23,6 +24,13 @@ function toggle24HourTime() {
   saveSettings();
   renderTaskList();
   if (openTaskId) { renderDateTime(); renderCreated(); }
+  scheduleTaskReminders();
+}
+
+function toggleNotifications() {
+  settings.showNotifications = !settings.showNotifications;
+  saveSettings();
+  scheduleTaskReminders();
 }
 
 async function showSettingsMenu(event) {
@@ -37,6 +45,7 @@ async function showSettingsMenu(event) {
     ...(state ? [
       { icon: '☀️', label: 'Show daily progress', checked: settings.showDailyProgress, onClick: toggleDailyProgress },
       { icon: '🕔', label: '24-hour time', checked: settings.use24HourTime, onClick: toggle24HourTime },
+      { icon: '🔔', label: 'Notifications', checked: settings.showNotifications, onClick: toggleNotifications },
       { custom: createThemeMenuRow },
       { separator: true },
       { label: 'Sorting', header: true },

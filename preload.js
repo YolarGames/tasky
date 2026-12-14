@@ -10,6 +10,8 @@ contextBridge.exposeInMainWorld('tasky', {
   loadSettings: () => ipcRenderer.sendSync('settings:load'),
   saveSettings: (settings) => ipcRenderer.send('settings:save', settings),
   onChangeFolderRequested: (listener) => ipcRenderer.on('data:change-folder-requested', () => listener()),
+  setReminders: (reminders) => ipcRenderer.send('reminders:set', reminders),
+  onReminderClicked: (listener) => ipcRenderer.on('reminders:task-clicked', (_event, taskId) => listener(taskId)),
 
   getExpandSide: () => ipcRenderer.invoke('win:expand-side'),
   setExpanded: (expanded) => ipcRenderer.invoke('win:set-expanded', expanded),

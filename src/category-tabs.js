@@ -91,7 +91,7 @@ export function initCategoryTabs() {
     if (getDraggedTask() || categoryReordering.getDraggedItem()) scrollTabsNearEdges(event);
   });
 }
-function selectCategory(id) {
+export function selectCategory(id) {
   if (settings.activeCategoryId === id) return;
   settings.activeCategoryId = id;
   saveSettings();

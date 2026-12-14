@@ -40,4 +40,6 @@ export const api = window.tasky || (IN_APP ? null : {
   systemLocale: navigator.language,
   changeDataFolder: async () => ({ status: 'canceled' }),
   onChangeFolderRequested: () => {},
+  setReminders: () => {},
+  onReminderClicked: () => {},
 });

@@ -14,6 +14,7 @@ import { initSubtaskList } from './subtask-list.js';
 import { initAddTaskForm } from './task-actions.js';
 import { acceptFocusedField, initTaskDetailPanel, refreshDetail } from './task-detail-panel.js';
 import { initTaskListView, renderTaskList } from './task-list-view.js';
+import { initTaskReminders } from './task-reminders.js';
 import { adoptData, createSampleData, enableSaving, savePendingChangesNow, syncWithFile, whenTasksReplacedFromFile } from './task-store.js';
 import { applyTheme, initTheme } from './theme.js';
 import { initWindowControls, renderDailyProgress } from './window-controls.js';
@@ -91,6 +92,7 @@ function waitForFolder(folder) {
   initSubtaskList();
   initTaskDetailPanel();
   initSettingsMenu();
+  initTaskReminders();
   initKeyboardShortcuts();
   await initWindowControls();
   let result = { status: 'error' };
