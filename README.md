@@ -15,7 +15,7 @@ No account. No subscription. No server. Just your tasks, on your machine.
 
 Most to-do apps live in a browser tab you forget about, or a mobile app you never open. **tasky sits right on your desktop like a sticky note**: a small, always-there widget with lists, task statuses, priorities and a Notion-style detail view, without the sign-ups, sync fees or bloat.
 
-It's a **free and open-source alternative** to paid task widgets and desktop sticky-note apps, built for people who want a simple task manager that keeps their data local. It is a single Electron app of plain HTML, CSS and JavaScript (no framework, no build step to run it), and it never makes a network request.
+It's a **free and open-source alternative** to paid task widgets and desktop sticky-note apps, built for people who want a simple task manager that keeps their data local. It is a single Electron app of plain HTML, CSS and JavaScript (no framework, no build step to run it), and the only network request it makes is checking GitHub for app updates.
 
 ## Contents
 
@@ -65,7 +65,7 @@ It's a **free and open-source alternative** to paid task widgets and desktop sti
 
 **Your data stays yours**
 - Saved locally to a plain JSON file, with automatic backups
-- No account, no sign-up, no telemetry, no network access (the page's Content Security Policy only allows local resources)
+- No account, no sign-up, no telemetry, and no network access except checking GitHub for app updates (the page's Content Security Policy only allows local resources)
 
 ## ⬇️ Install
 
