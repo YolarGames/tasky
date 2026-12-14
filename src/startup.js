@@ -43,6 +43,7 @@ export function startWithData(data) {
     hasStarted = true;
     initDailyScenes();
     setInterval(() => { renderGreeting(); renderScene(); renderProgressSummary(); }, CLOCK_REFRESH_MS);
+    window.addEventListener('focus', () => renderTaskList());
   }
   renderAll();
 }

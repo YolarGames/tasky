@@ -6,6 +6,7 @@ import { escapeHtml } from './html-escaping.js';
 import { ICONS } from './icons.js';
 import { enableRowReordering, orderAfterDrop } from './list-reordering.js';
 import { saveSettings, settings } from './machine-settings.js';
+import { isOverdue, refreshWhenNextTaskIsOverdue } from './overdue-tasks.js';
 import { clearCompleted, deleteTask, toggleTaskDone } from './task-actions.js';
 import { closeDetail, openDetail, openTaskId } from './task-detail-panel.js';
 import { priorityDotHtml, showStatusMenu, showTaskMenu } from './task-menus.js';
@@ -29,7 +30,7 @@ function taskRowHtml(task) {
   if (task.notes || task.description) metaItems.push(`<span class="meta-item">${ICONS.notes}</span>`);
   const shownDate = task.date && task.date !== todayIsoDate() ? formatDateForDisplay(task.date) : '';
   const when = [shownDate, formatTimeForDisplay(task.time)].filter(Boolean).join(', ');
-  if (when) metaItems.push(`<span class="meta-item">${escapeHtml(when)}</span>`);
+  if (when) metaItems.push(`<span class="meta-item ${isOverdue(task) ? 'overdue' : ''}">${escapeHtml(when)}</span>`);
   return `
     <li class="task ${isDone(task) ? 'done' : ''} ${task.id === openTaskId ? 'selected' : ''}" data-id="${task.id}" draggable="true">
       <button class="checkbox" title="Complete">${ICONS.check}</button>
@@ -87,6 +88,7 @@ function glideChildrenFrom(previousTops) {
 export function renderTaskList({ animate = false } = {}) {
   const list = select('#taskList');
   const categoryTasks = getCurrentCategoryTasks();
+  refreshWhenNextTaskIsOverdue(categoryTasks, renderTaskList);
   if (!categoryTasks.length) {
     list.innerHTML = EMPTY_LIST_HTML;
     return;
