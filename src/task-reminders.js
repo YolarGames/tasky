@@ -3,7 +3,7 @@ import { formatTimeForDisplay } from './date-time-format.js';
 import { api } from './desktop-bridge.js';
 import { settings } from './machine-settings.js';
 import { openDetail } from './task-detail-panel.js';
-import { STATUSES, getTask, isDone, state } from './task-store.js';
+import { getTask, isDone, state } from './task-store.js';
 
 const dueMomentOf = (task) => new Date(`${task.date}T${task.time}`).getTime();
 const canRemind = (task) => Boolean(task.date && task.time) && !isDone(task);
@@ -11,7 +11,7 @@ const canRemind = (task) => Boolean(task.date && task.time) && !isDone(task);
 const reminderFor = (task) => ({
   taskId: task.id,
   title: task.title,
-  body: `${STATUSES[task.status].label} · ${formatTimeForDisplay(task.time)}`,
+  body: formatTimeForDisplay(task.time),
   dueAt: dueMomentOf(task),
 });
 
