@@ -4,12 +4,12 @@ import { formatDateForDisplay, formatTimeForDisplay, todayIsoDate } from './date
 import { elementFromHtml, select } from './element-helpers.js';
 import { escapeHtml } from './html-escaping.js';
 import { ICONS } from './icons.js';
-import { enableRowReordering } from './list-reordering.js';
+import { enableRowReordering, orderAfterDrop } from './list-reordering.js';
 import { saveSettings, settings } from './machine-settings.js';
 import { clearCompleted, deleteTask, toggleTaskDone } from './task-actions.js';
 import { closeDetail, openDetail, openTaskId } from './task-detail-panel.js';
 import { priorityDotHtml, showStatusMenu, showTaskMenu } from './task-menus.js';
-import { PRIORITIES, STATUSES, getCurrentCategoryTasks, getTask, isDone, priorityOf, recordChange, state } from './task-store.js';
+import { PRIORITIES, STATUSES, getCurrentCategoryTasks, getTask, isDone, priorityOf, recordChange } from './task-store.js';
 import { sortOpenTasks } from './task-sorting.js';
 import { refreshAfterChange } from './view-refresh.js';
 
@@ -129,11 +129,21 @@ export function updateTaskRow(taskId) {
   applyTaskToRow(row, getTask(taskId));
 }
 const taskListElement = select('#taskList');
+const visibleOpenTasks = () => sortOpenTasks(getCurrentCategoryTasks());
+function sortKeepsDropPlace(dragged, target) {
+  const tasksAfterDrop = orderAfterDrop(visibleOpenTasks(), dragged, target);
+  return sortOpenTasks(tasksAfterDrop).every((task, index) => task === tasksAfterDrop[index]);
+}
 const canReorderOnto = (dragged, target) =>
   target !== dragged &&
   !isDone(dragged) &&
-  target.status === dragged.status &&
-  priorityOf(target) === priorityOf(dragged);
+  !isDone(target) &&
+  sortKeepsDropPlace(dragged, target);
+function arrangeAfter(task, taskToFollow) {
+  const arrangedTasks = visibleOpenTasks().filter((other) => other !== task);
+  arrangedTasks.splice(arrangedTasks.indexOf(taskToFollow) + 1, 0, task);
+  recordChange({ type: 'tasksArranged', taskIds: arrangedTasks.map((arrangedTask) => arrangedTask.id) });
+}
 let taskRowReordering = null;
 export const getDraggedTask = () => taskRowReordering.getDraggedItem();
 export const endTaskDrag = () => taskRowReordering.endDrag();
@@ -141,11 +151,11 @@ function enableTaskRowReordering() {
   taskRowReordering = enableRowReordering({
     list: taskListElement,
     rowSelector: '.task',
-    getItems: () => state.tasks,
+    getItems: visibleOpenTasks,
     findItem: getTask,
     canReorder: canReorderOnto,
     onReorder: (task, taskToFollow) => {
-      recordChange({ type: 'taskMoved', taskId: task.id, afterTaskId: taskToFollow?.id ?? null });
+      arrangeAfter(task, taskToFollow);
       refreshAfterChange({ animateList: true });
     },
     onDragEnd: clearTabDropIntoMarks,

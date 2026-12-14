@@ -24,6 +24,12 @@ function moveAfter(items, id, afterId) {
   items.splice(indexById(items, afterId) + 1, 0, item);
 }
 
+function arrangeInOwnPlaces(items, orderedIds) {
+  const places = items.flatMap((item, index) => (orderedIds.includes(item.id) ? [index] : []));
+  const orderedItems = orderedIds.map((id) => findById(items, id)).filter(Boolean);
+  places.forEach((place, orderIndex) => { items[place] = orderedItems[orderIndex]; });
+}
+
 const CHANGES_THAT_RESTORE_DELETED_PARENTS = new Set(['taskAdded', 'taskUpdated', 'subtaskAdded', 'subtaskUpdated', 'categoryUpdated']);
 
 function restoreDeletedParents(data, change) {
@@ -37,6 +43,7 @@ const CHANGE_APPLIERS = {
   taskDeleted: (data, change) => removeById(data.tasks, change.taskId),
   taskUpdated: (data, change) => Object.assign(findById(data.tasks, change.taskId), change.fields),
   taskMoved: (data, change) => moveAfter(data.tasks, change.taskId, change.afterTaskId),
+  tasksArranged: (data, change) => arrangeInOwnPlaces(data.tasks, change.taskIds),
   subtaskAdded: (data, change) => insertAfter(findById(data.tasks, change.taskId).subtasks, change.subtask, change.afterSubtaskId),
   subtaskDeleted: (data, change) => {
     const task = findById(data.tasks, change.taskId);
