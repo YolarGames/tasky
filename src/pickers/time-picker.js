@@ -26,11 +26,13 @@ export function showTimePicker(anchor, selectedTime, onPick) {
   container.className = 'time-picker';
   const pickerHours = twelveHour ? PICKER_HOURS_12 : PICKER_HOURS_24;
   container.innerHTML = `
-    <input class="time-field" inputmode="numeric" maxlength="4" placeholder="Type a time">
+    <div class="time-field-row">
+      <input class="time-field" inputmode="numeric" maxlength="4" placeholder="Type a time">
+      <button class="clear-button">Clear</button>
+    </div>
     ${twelveHour ? '<div class="quick-picks meridiem-picks"><button data-meridiem="am">AM</button><button data-meridiem="pm">PM</button></div>' : ''}
     <div class="hour-grid ${twelveHour ? 'twelve-hour' : ''}">${pickerHours.map((hour) => `<button class="picker-cell" data-hour="${hour}">${twelveHour ? hour : padTimePart(hour)}</button>`).join('')}</div>
-    <div class="minute-grid">${PICKER_MINUTES.map((minute) => `<button class="picker-cell" data-minute="${minute}">:${padTimePart(minute)}</button>`).join('')}</div>
-    <div class="picker-footer"><button class="clear-button">Clear</button></div>`;
+    <div class="minute-grid">${PICKER_MINUTES.map((minute) => `<button class="picker-cell" data-minute="${minute}">:${padTimePart(minute)}</button>`).join('')}</div>`;
   const field = container.querySelector('.time-field');
 
   const hourOfCell = (cellHour) => (twelveHour ? (cellHour % HOURS_PER_HALF_DAY) + (isPm ? HOURS_PER_HALF_DAY : 0) : cellHour);

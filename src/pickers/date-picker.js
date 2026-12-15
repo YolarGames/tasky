@@ -1,5 +1,6 @@
 import { parseIsoDate, toIsoDate, todayIsoDate } from '../date-time-format.js';
 import { api } from '../desktop-bridge.js';
+import { ICONS } from '../icons.js';
 import { closeMenu, showMenu } from '../popup-menu.js';
 import { DAYS_PER_WEEK } from '../time-units.js';
 
@@ -34,13 +35,15 @@ export function showDatePicker(anchor, selectedIsoDate, onPick) {
         <button data-date="${isoDateInDays(0)}">Today</button><button data-date="${isoDateInDays(1)}">Tomorrow</button><button data-date="${isoDateInDays(DAYS_PER_WEEK)}">Next week</button>
       </div>
       <div class="calendar-header">
-        <span>${shownMonth.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</span>
-        <div><button class="month-nav" data-month-step="-1">‹</button><button class="month-nav" data-month-step="1">›</button></div>
+        <div class="calendar-month-nav">
+          <span class="calendar-month">${shownMonth.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</span>
+          <button class="month-nav" data-month-step="-1">${ICONS.chevronLeft}</button><button class="month-nav" data-month-step="1">${ICONS.chevronRight}</button>
+        </div>
+        <button class="clear-button">Clear</button>
       </div>
       <div class="calendar-grid ${slideClass}">
         ${weekdayLabels.map((weekday) => `<span class="weekday">${weekday}</span>`).join('')}${cellsHtml}
-      </div>
-      <div class="picker-footer"><button class="clear-button">Clear</button></div>`;
+      </div>`;
     container.querySelectorAll('[data-date]').forEach((button) => button.onclick = () => { closeMenu(); onPick(button.dataset.date); });
     container.querySelectorAll('[data-month-step]').forEach((button) => button.onclick = () => {
       const step = +button.dataset.monthStep;
