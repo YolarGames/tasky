@@ -12,7 +12,7 @@ import { refreshAfterChange } from './view-refresh.js';
 
 const TOAST_TITLE_MAX_CHARS = 28;
 const RESORT_DELAY_AFTER_DONE_MS = 650;
-const RESORT_DELAY_AFTER_CHANGE_MS = 150;
+export const RESORT_DELAY_AFTER_CHANGE_MS = 150;
 export function changeTaskStatus(taskId, status) {
   const task = getTask(taskId);
   if (task.status === status) return;
