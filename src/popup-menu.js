@@ -3,7 +3,9 @@ import { escapeHtml } from './html-escaping.js';
 
 const MENU_ANCHOR_GAP_PX = 4;
 const MENU_VIEWPORT_MARGIN_PX = 12;
-export function closeMenu() { select('#menuLayer').innerHTML = ''; }
+let openMenuAnchor = null;
+let anchorOfMenuClosedByLastPress = null;
+export function closeMenu() { select('#menuLayer').innerHTML = ''; openMenuAnchor = null; }
 function createMenuButton(item) {
   const button = document.createElement('button');
   button.className = 'menu-item' + (item.danger ? ' danger' : '');
@@ -13,7 +15,11 @@ function createMenuButton(item) {
   return button;
 }
 export function showMenu(anchor, items) {
+  const isReopeningMenuJustClosedByItsAnchor = anchor === anchorOfMenuClosedByLastPress;
+  anchorOfMenuClosedByLastPress = null;
   closeMenu();
+  if (isReopeningMenuJustClosedByItsAnchor) return;
+  if (anchor instanceof Element) openMenuAnchor = anchor;
   const menu = document.createElement('div');
   menu.className = 'menu';
   for (const item of items) {
@@ -31,5 +37,10 @@ export function showMenu(anchor, items) {
   menu.style.left = x + 'px'; menu.style.top = y + 'px';
 }
 export function initPopupMenu() {
-  document.addEventListener('mousedown', (event) => { if (!event.target.closest('.menu')) closeMenu(); });
+  document.addEventListener('mousedown', (event) => {
+    if (event.target.closest('.menu')) return;
+    const isPressOnOpenMenuAnchor = openMenuAnchor?.contains(event.target);
+    anchorOfMenuClosedByLastPress = isPressOnOpenMenuAnchor ? openMenuAnchor : null;
+    closeMenu();
+  });
 }
