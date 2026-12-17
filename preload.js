@@ -24,6 +24,13 @@ contextBridge.exposeInMainWorld('tasky', {
 
   getAutoStart: () => ipcRenderer.invoke('app:get-autostart'),
   setAutoStart: (enabled) => ipcRenderer.invoke('app:set-autostart', enabled),
+  getAutoUpdate: () => ipcRenderer.invoke('app:get-auto-update'),
+  setAutoUpdate: (enabled) => ipcRenderer.invoke('app:set-auto-update', enabled),
+  getUpdate: () => ipcRenderer.invoke('app:get-update'),
+  onUpdateFound: (listener) => ipcRenderer.on('app:update-found', () => listener()),
+  markUpdateSeen: () => ipcRenderer.invoke('app:mark-update-seen'),
+  downloadUpdate: () => ipcRenderer.invoke('app:download-update'),
+  installUpdate: () => ipcRenderer.invoke('app:install-update'),
   quit: () => ipcRenderer.send('app:quit'),
   openDataFolder: () => ipcRenderer.send('app:open-data'),
   systemLocale: ipcRenderer.sendSync('app:get-system-locale'),

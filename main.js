@@ -1,6 +1,6 @@
 const { app, globalShortcut, ipcMain } = require('electron');
 const { log } = require('./main/activity-log');
-const { startUpdateCheck } = require('./main/app-updater');
+const { downloadUpdate, getFoundUpdate, installUpdate, isReceivingUpdates, markUpdateSeen, setReceivingUpdates, startUpdateCheck } = require('./main/app-updater');
 const { enableAutoStartOnFirstLaunch, getAutoStart, setAutoStart } = require('./main/auto-start');
 const { preferences, savePreferences } = require('./main/preferences');
 const { registerTaskStorageIpc, requestTaskRefreshes } = require('./main/task-storage');
@@ -13,6 +13,12 @@ const TOGGLE_VISIBILITY_SHORTCUT = 'Alt+Shift+T';
 function registerAppIpc() {
   ipcMain.handle('app:get-autostart', () => getAutoStart());
   ipcMain.handle('app:set-autostart', (_event, enabled) => { setAutoStart(enabled); buildTrayMenu(); return getAutoStart(); });
+  ipcMain.handle('app:get-auto-update', () => isReceivingUpdates());
+  ipcMain.handle('app:set-auto-update', (_event, enabled) => setReceivingUpdates(enabled));
+  ipcMain.handle('app:get-update', () => getFoundUpdate());
+  ipcMain.handle('app:mark-update-seen', () => markUpdateSeen());
+  ipcMain.handle('app:download-update', () => downloadUpdate());
+  ipcMain.handle('app:install-update', () => installUpdate());
   ipcMain.on('app:get-system-locale', (event) => { event.returnValue = app.getSystemLocale(); });
   ipcMain.on('settings:load', (event) => { event.returnValue = preferences.settings ?? {}; });
   ipcMain.on('settings:save', (_event, settings) => { preferences.settings = settings; savePreferences(); });
