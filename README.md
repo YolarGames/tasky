@@ -15,7 +15,7 @@ No account. No subscription. No server. Just your tasks, on your machine.
 
 Most to-do apps live in a browser tab you forget about, or a mobile app you never open. **tasky sits right on your desktop like a sticky note**: a small, always-there widget with lists, task statuses, priorities and a Notion-style detail view, without the sign-ups, sync fees or bloat.
 
-It's a **free and open-source alternative** to paid task widgets and desktop sticky-note apps, built for people who want a simple task manager that keeps their data local. It is a single Electron app of plain HTML, CSS and JavaScript (no framework, no build step to run it), and it never makes a network request.
+It's a **free and open-source alternative** to paid task widgets and desktop sticky-note apps, built for people who want a simple task manager that keeps their data local. It is a single Electron app of plain HTML, CSS and JavaScript (no framework, no build step to run it), and the only network request it makes is checking GitHub for app updates.
 
 ## Contents
 
@@ -66,7 +66,7 @@ It's a **free and open-source alternative** to paid task widgets and desktop sti
 
 **Your data stays yours**
 - Saved locally to a plain JSON file, with automatic backups
-- No account, no sign-up, no telemetry, no network access (the page's Content Security Policy only allows local resources)
+- No account, no sign-up, no telemetry, and no network access except checking GitHub for app updates, which you can turn off (the page's Content Security Policy only allows local resources)
 
 ## ⬇️ Install
 
@@ -75,6 +75,9 @@ It's a **free and open-source alternative** to paid task widgets and desktop sti
 - Installs for your user account (no admin rights needed)
 - Adds a Desktop and Start Menu shortcut, and launches when setup finishes
 - Starts automatically when Windows starts (toggle any time from the **⋯** menu)
+- Keeps itself up to date: tasky checks GitHub for a new version once when it starts. A red dot on the **⋯** button means one is out: open the menu, click **Update** to read what's new, then **Update** again to download and install it. tasky restarts on the new version with your tasks as they were
+- Don't want update checks? Untick **Receive updates** in the **⋯** menu
+- On 1.0.0 or 1.1.0? Those versions can't update themselves: install the latest version by hand once, and it keeps itself up to date from then on
 - Windows SmartScreen may warn you because the app isn't code-signed yet: click **More info → Run anyway**
 
 Currently Windows only (x64). macOS/Linux builds are welcome as a PR: the app is plain Electron, so it should package with minimal changes.

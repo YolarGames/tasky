@@ -2,6 +2,7 @@ import { api } from './desktop-bridge.js';
 import { select } from './element-helpers.js';
 import { ICONS } from './icons.js';
 import { settings } from './machine-settings.js';
+import { closePatchNotes } from './patch-notes-panel.js';
 import { closeDetail } from './task-detail-panel.js';
 import { EMPTY_LIST_HTML } from './task-list-view.js';
 import { showToast } from './toast.js';
@@ -27,7 +28,7 @@ async function togglePin() {
 }
 
 async function toggleMini() {
-  if (!isMini) await closeDetail();
+  if (!isMini) { await closeDetail(); await closePatchNotes(); }
   isMini = !isMini;
   if (isMini) { document.body.classList.add('mini'); await api.setMini(true); }
   else { await api.setMini(false); document.body.classList.remove('mini'); }

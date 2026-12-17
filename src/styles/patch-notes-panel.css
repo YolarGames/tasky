@@ -1,0 +1,33 @@
+body.patch-notes-shown #detailPanel, body:not(.patch-notes-shown) #patchNotesPanel { display: none; }
+
+.patch-notes { color: var(--text-secondary); line-height: 1.55; user-select: text; }
+.version-notes:first-child .section-header { margin-top: 4px; }
+.patch-notes h1, .patch-notes h2, .patch-notes h3, .patch-notes h4, .patch-notes h5, .patch-notes h6 { font-size: 13.5px; font-weight: 650; color: var(--text); margin: 12px 0 4px; }
+.patch-notes p, .patch-notes blockquote { margin: 6px 0; }
+.patch-notes blockquote { padding-left: 10px; border-left: 3px solid var(--border); }
+.patch-notes ul, .patch-notes ol { margin: 4px 0; padding-left: 20px; }
+.patch-notes li { margin: 2px 0; }
+.patch-notes code { font-family: ui-monospace, Consolas, monospace; font-size: 12px; background: var(--hover-background); border-radius: 4px; padding: 1px 4px; }
+.patch-notes pre { margin: 6px 0; padding: 8px 10px; background: var(--hover-background); border-radius: 8px; overflow-x: auto; }
+.patch-notes pre code { padding: 0; background: none; }
+
+.patch-notes-footer { width: var(--detail-panel-width); flex: none; padding: 12px 20px 16px 22px; border-top: 1px solid var(--border-subtle); }
+.patch-notes-update-button {
+  width: 100%; height: 34px; border-radius: 10px; font-weight: 600;
+  color: var(--text-on-accent); background: var(--accent); transition: filter .15s, transform .15s var(--spring);
+}
+.patch-notes-update-button:hover { filter: brightness(1.08); }
+.patch-notes-update-button:active { transform: scale(.98); }
+.download-failed-message { margin-bottom: 8px; text-align: center; font-size: 12.5px; color: var(--pink); }
+.downloading-indicator { height: 34px; display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--text-secondary); }
+.download-icon svg { display: block; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.download-arrow { animation: downloadArrowDrop 1.2s ease-in infinite; }
+@keyframes downloadArrowDrop {
+  0% { transform: translateY(-5px); opacity: 0; }
+  30% { transform: translateY(0); opacity: 1; }
+  100% { transform: translateY(5px); opacity: 0; }
+}
+
+.patch-notes-footer:not([data-download-state="failed"]) .download-failed-message,
+.patch-notes-footer[data-download-state="downloading"] .patch-notes-update-button,
+.patch-notes-footer:not([data-download-state="downloading"]) .downloading-indicator { display: none; }

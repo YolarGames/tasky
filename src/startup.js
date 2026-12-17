@@ -1,4 +1,5 @@
 import { wait } from './animation-timing.js';
+import { initAppUpdate } from './app-update.js';
 import { initCategoryTabs, renderTabs } from './category-tabs.js';
 import { initDailyScenes, renderScene } from './daily-scenes.js';
 import { api } from './desktop-bridge.js';
@@ -7,6 +8,7 @@ import { renderGreeting } from './greeting.js';
 import { escapeHtml } from './html-escaping.js';
 import { fillIconPlaceholders } from './icons.js';
 import { initKeyboardShortcuts } from './keyboard-shortcuts.js';
+import { initPatchNotesPanel } from './patch-notes-panel.js';
 import { initPopupMenu } from './popup-menu.js';
 import { renderProgressSummary } from './progress-summary.js';
 import { changeTasksFolder, initSettingsMenu } from './settings-menu.js';
@@ -93,6 +95,8 @@ function waitForFolder(folder) {
   initTaskDetailPanel();
   initSettingsMenu();
   initTaskReminders();
+  initAppUpdate();
+  initPatchNotesPanel();
   initKeyboardShortcuts();
   await initWindowControls();
   let result = { status: 'error' };

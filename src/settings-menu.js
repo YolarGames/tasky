@@ -1,7 +1,9 @@
+import { foundUpdate, markFoundUpdateSeen } from './app-update.js';
 import { api } from './desktop-bridge.js';
 import { select } from './element-helpers.js';
 import { saveSettings, settings } from './machine-settings.js';
-import { showMenu } from './popup-menu.js';
+import { openPatchNotes } from './patch-notes-panel.js';
+import { closeMenu, showMenu } from './popup-menu.js';
 import { createSortingMenuRow } from './sorting-menu-row.js';
 import { startWithData } from './startup.js';
 import { focusAddTaskInput } from './task-actions.js';
@@ -33,14 +35,27 @@ function toggleNotifications() {
   scheduleTaskReminders();
 }
 
+function createNewVersionMenuRow() {
+  const row = document.createElement('div');
+  row.className = 'menu-item new-version-row';
+  row.innerHTML = '<span class="menu-item-icon">🎁</span><span>New version</span><button class="new-version-update-button">Update</button>';
+  row.querySelector('button').onclick = () => { closeMenu(); openPatchNotes(); };
+  return row;
+}
+
 async function showSettingsMenu(event) {
   const button = event.currentTarget;
+  markFoundUpdateSeen();
   const autoStartEnabled = await api.getAutoStart();
+  const receivingUpdates = await api.getAutoUpdate();
   const toggleAutoStart = async () => {
     const enabled = await api.setAutoStart(!autoStartEnabled);
     showToast(enabled ? 'tasky will open when you start your laptop' : 'Won’t open at startup');
   };
   showMenu(button, [
+    foundUpdate
+      ? { custom: createNewVersionMenuRow }
+      : { icon: '🔄', label: 'Receive updates', checked: receivingUpdates, onClick: () => api.setAutoUpdate(!receivingUpdates) },
     { icon: '🚀', label: 'Start with Windows', checked: autoStartEnabled, onClick: toggleAutoStart },
     ...(state ? [
       { icon: '☀️', label: 'Show daily progress', checked: settings.showDailyProgress, onClick: toggleDailyProgress },
