@@ -1,8 +1,10 @@
 import { foundUpdate } from './app-update.js';
+import { api } from './desktop-bridge.js';
 import { select } from './element-helpers.js';
 import { cleanReleaseNotes } from './release-notes-cleaner.js';
 import { collapseSidePanel, expandSidePanel, fadeOutSidePanel } from './side-panel.js';
-import { closeDetail } from './task-detail-panel.js';
+import { acceptFocusedField, closeDetail } from './task-detail-panel.js';
+import { savePendingChangesNow } from './task-store.js';
 
 export let patchNotesOpen = false;
 let patchNotesAnimation = Promise.resolve();
@@ -49,6 +51,21 @@ export async function closePatchNotes() {
   await patchNotesAnimation;
 }
 
+function renderDownloadState(state) {
+  select('#patchNotesFooter').dataset.downloadState = state;
+}
+
+async function downloadAndInstallUpdate() {
+  renderDownloadState('downloading');
+  const downloaded = await api.downloadUpdate();
+  if (!downloaded) return renderDownloadState('failed');
+  acceptFocusedField();
+  savePendingChangesNow();
+  api.installUpdate();
+}
+
 export function initPatchNotesPanel() {
   select('#patchNotesCloseButton').onclick = closePatchNotes;
+  select('#patchNotesUpdateButton').onclick = downloadAndInstallUpdate;
+  renderDownloadState('idle');
 }
