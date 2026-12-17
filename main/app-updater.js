@@ -1,4 +1,5 @@
 const { app } = require('electron');
+const { CancellationToken } = require('builder-util-runtime');
 const { autoUpdater } = require('electron-updater');
 const { log } = require('./activity-log');
 const { preferences, savePreferences } = require('./preferences');
@@ -6,6 +7,7 @@ const { getMainWindow } = require('./widget-window');
 
 const DOWNLOAD_ATTEMPTS = 2;
 const DOWNLOAD_RETRY_DELAY_MS = 3000;
+const DOWNLOAD_STALL_LIMIT_MS = 15000;
 
 let foundUpdate = null;
 
@@ -47,10 +49,27 @@ function markUpdateSeen() {
   savePreferences();
 }
 
+async function downloadUnlessStalled() {
+  const cancellationToken = new CancellationToken();
+  let stallTimer = null;
+  const restartStallTimer = () => {
+    clearTimeout(stallTimer);
+    stallTimer = setTimeout(() => { log('update-download-stalled'); cancellationToken.cancel(); }, DOWNLOAD_STALL_LIMIT_MS);
+  };
+  autoUpdater.on('download-progress', restartStallTimer);
+  restartStallTimer();
+  try {
+    await autoUpdater.downloadUpdate(cancellationToken);
+  } finally {
+    clearTimeout(stallTimer);
+    autoUpdater.off('download-progress', restartStallTimer);
+  }
+}
+
 async function downloadUpdate() {
   for (let attempt = 1; attempt <= DOWNLOAD_ATTEMPTS; attempt++) {
     try {
-      await autoUpdater.downloadUpdate();
+      await downloadUnlessStalled();
       return true;
     } catch {
       if (attempt < DOWNLOAD_ATTEMPTS) await wait(DOWNLOAD_RETRY_DELAY_MS);
