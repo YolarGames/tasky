@@ -53,6 +53,14 @@
       "runAfterFinish": true,
       "deleteAppDataOnUninstall": false,
       "artifactName": "tasky-${version}.${ext}"
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "YolarGames",
+      "repo": "tasky"
     }
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
   }
 }
