@@ -1,0 +1,12 @@
+body.patch-notes-shown #detailPanel, body:not(.patch-notes-shown) #patchNotesPanel { display: none; }
+
+.patch-notes { color: var(--text-secondary); line-height: 1.55; user-select: text; }
+.version-notes:first-child .section-header { margin-top: 4px; }
+.patch-notes h1, .patch-notes h2, .patch-notes h3, .patch-notes h4, .patch-notes h5, .patch-notes h6 { font-size: 13.5px; font-weight: 650; color: var(--text); margin: 12px 0 4px; }
+.patch-notes p, .patch-notes blockquote { margin: 6px 0; }
+.patch-notes blockquote { padding-left: 10px; border-left: 3px solid var(--border); }
+.patch-notes ul, .patch-notes ol { margin: 4px 0; padding-left: 20px; }
+.patch-notes li { margin: 2px 0; }
+.patch-notes code { font-family: ui-monospace, Consolas, monospace; font-size: 12px; background: var(--hover-background); border-radius: 4px; padding: 1px 4px; }
+.patch-notes pre { margin: 6px 0; padding: 8px 10px; background: var(--hover-background); border-radius: 8px; overflow-x: auto; }
+.patch-notes pre code { padding: 0; background: none; }

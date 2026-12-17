@@ -51,7 +51,7 @@ body.mini .resize-edge { display: none; }
 #pinButton svg { stroke: none; transition: transform .3s var(--spring); }
 #pinButton.on { color: var(--pink); }
 #pinButton.on svg { transform: rotate(-30deg); }
-#miniButton svg, #hideButton svg, #detailCloseButton svg { fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#miniButton svg, #hideButton svg, #detailCloseButton svg, #patchNotesCloseButton svg { fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
 .panes { flex: 1; min-height: 0; display: flex; }
 body.side-left .panes { flex-direction: row-reverse; }

@@ -8,6 +8,7 @@ import { renderGreeting } from './greeting.js';
 import { escapeHtml } from './html-escaping.js';
 import { fillIconPlaceholders } from './icons.js';
 import { initKeyboardShortcuts } from './keyboard-shortcuts.js';
+import { initPatchNotesPanel } from './patch-notes-panel.js';
 import { initPopupMenu } from './popup-menu.js';
 import { renderProgressSummary } from './progress-summary.js';
 import { changeTasksFolder, initSettingsMenu } from './settings-menu.js';
@@ -92,6 +93,7 @@ function waitForFolder(folder) {
   initTaskDetailPanel();
   initSettingsMenu();
   initAppUpdate();
+  initPatchNotesPanel();
   initKeyboardShortcuts();
   await initWindowControls();
   let result = { status: 'error' };

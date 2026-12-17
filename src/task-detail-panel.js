@@ -1,22 +1,22 @@
-import { nextFrame, wait } from './animation-timing.js';
 import { formatDateForDisplay, formatTimeForDisplay, todayIsoDate } from './date-time-format.js';
-import { api } from './desktop-bridge.js';
 import { fitTextareaHeight, select } from './element-helpers.js';
 import { settings } from './machine-settings.js';
+import { closePatchNotes, patchNotesOpen } from './patch-notes-panel.js';
 import { showDatePicker } from './pickers/date-picker.js';
 import { showTimePicker } from './pickers/time-picker.js';
+import { collapseSidePanel, expandSidePanel, fadeOutSidePanel } from './side-panel.js';
 import { renderSubtasks } from './subtask-list.js';
 import { updateTaskRow, statusPillHtml } from './task-list-view.js';
 import { showPriorityMenu, showStatusMenu, showTaskMenu } from './task-menus.js';
 import { PRIORITIES, getTask, isDone, priorityOf, recordChange } from './task-store.js';
 
-const DETAIL_CLOSE_MS = 200;
 const DETAIL_SWAP_OPACITY = 0.4;
 
 export let openTaskId = null;
 let detailAnimation = Promise.resolve();
 
 export async function openDetail(taskId) {
+  if (patchNotesOpen) await closePatchNotes();
   acceptFocusedField();
   openTaskId = taskId;
   document.querySelectorAll('.task').forEach((row) => row.classList.toggle('selected', row.dataset.id === taskId));
@@ -30,13 +30,7 @@ export async function openDetail(taskId) {
   }
   await detailAnimation;
   detailAnimation = (async () => {
-    const side = await api.getExpandSide();
-    document.body.classList.toggle('side-left', side === 'left');
-    await api.setExpanded(true);
-    document.body.classList.add('expanded');
-    await nextFrame();
-    await nextFrame();
-    document.body.classList.add('open');
+    await expandSidePanel();
     fitDetailTextareas();
   })();
   await detailAnimation;
@@ -45,18 +39,16 @@ export async function openDetail(taskId) {
 }
 
 export async function closeDetail() {
-  if (!openTaskId && !document.body.classList.contains('expanded')) return;
+  if (patchNotesOpen || (!openTaskId && !document.body.classList.contains('expanded'))) return;
   acceptFocusedField();
   openTaskId = null;
   document.querySelectorAll('.task.selected').forEach((row) => row.classList.remove('selected'));
   await detailAnimation;
   detailAnimation = (async () => {
-    document.body.classList.remove('open');
-    await wait(DETAIL_CLOSE_MS);
+    await fadeOutSidePanel();
     const reopenedWhileClosing = openTaskId;
     if (reopenedWhileClosing) { document.body.classList.add('open'); return; }
-    document.body.classList.remove('expanded');
-    await api.setExpanded(false);
+    await collapseSidePanel();
   })();
   await detailAnimation;
 }

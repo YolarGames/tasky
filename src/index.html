@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="styles/task-list.css" />
   <link rel="stylesheet" href="styles/daily-scenes.css" />
   <link rel="stylesheet" href="styles/task-detail-panel.css" />
+  <link rel="stylesheet" href="styles/patch-notes-panel.css" />
   <link rel="stylesheet" href="styles/subtask-list.css" />
   <link rel="stylesheet" href="styles/popup-menu.css" />
   <link rel="stylesheet" href="styles/app-update.css" />
@@ -116,6 +117,16 @@
           <textarea id="detailNotes" class="detail-notes" rows="3" placeholder="Write anything… ✨"></textarea>
 
           <div class="detail-created muted" id="detailCreated"></div>
+        </div>
+      </section>
+
+      <section class="detail-panel" id="patchNotesPanel">
+        <div class="detail-header">
+          <h2 id="patchNotesTitle" class="detail-title"></h2>
+          <button class="icon-button" id="patchNotesCloseButton" title="Close (Esc)" data-icon="close"></button>
+        </div>
+        <div class="detail-scroll" id="patchNotesScroll">
+          <div class="patch-notes" id="patchNotesList"></div>
         </div>
       </section>
     </div>
