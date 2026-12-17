@@ -1,5 +1,6 @@
 const { app, globalShortcut, ipcMain } = require('electron');
 const { log } = require('./main/activity-log');
+const { startUpdateCheck } = require('./main/app-updater');
 const { enableAutoStartOnFirstLaunch, getAutoStart, setAutoStart } = require('./main/auto-start');
 const { preferences, savePreferences } = require('./main/preferences');
 const { registerTaskStorageIpc, requestTaskRefreshes } = require('./main/task-storage');
@@ -32,6 +33,7 @@ if (!app.requestSingleInstanceLock()) {
     createWindow();
     requestTaskRefreshes(getMainWindow());
     createTray();
+    startUpdateCheck();
     globalShortcut.register(TOGGLE_VISIBILITY_SHORTCUT, toggleVisibility);
   });
 
