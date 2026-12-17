@@ -77,7 +77,7 @@ It's a **free and open-source alternative** to paid task widgets and desktop sti
 - Starts automatically when Windows starts (toggle any time from the **⋯** menu)
 - Keeps itself up to date: tasky checks GitHub for a new version once when it starts. A red dot on the **⋯** button means one is out: open the menu, click **Update** to read what's new, then **Update** again to download and install it. tasky restarts on the new version with your tasks as they were
 - Don't want update checks? Untick **Receive updates** in the **⋯** menu
-- On 1.0.0 or 1.1.0? Those versions can't update themselves: install the latest version by hand once, and it keeps itself up to date from then on
+- On 1.2.0 or earlier? Those versions can't update themselves: install the latest version by hand once, and it keeps itself up to date from then on
 - Windows SmartScreen may warn you because the app isn't code-signed yet: click **More info → Run anyway**
 
 Currently Windows only (x64). macOS/Linux builds are welcome as a PR: the app is plain Electron, so it should package with minimal changes.
