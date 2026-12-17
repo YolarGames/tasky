@@ -5,3 +5,11 @@
   width: 7px; height: 7px; border-radius: 50%;
   background: var(--pink);
 }
+
+.new-version-row { cursor: default; }
+.new-version-row:hover { background: none; }
+.new-version-update-button {
+  margin-left: auto; height: 24px; padding: 0 10px; border-radius: 7px; font-size: 12px; font-weight: 500;
+  color: var(--accent); background: var(--blue-background); transition: background .15s;
+}
+.new-version-update-button:hover { background: var(--selected-border); }
