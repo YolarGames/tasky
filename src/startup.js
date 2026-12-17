@@ -1,4 +1,5 @@
 import { wait } from './animation-timing.js';
+import { initAppUpdate } from './app-update.js';
 import { initCategoryTabs, renderTabs } from './category-tabs.js';
 import { initDailyScenes, renderScene } from './daily-scenes.js';
 import { api } from './desktop-bridge.js';
@@ -90,6 +91,7 @@ function waitForFolder(folder) {
   initSubtaskList();
   initTaskDetailPanel();
   initSettingsMenu();
+  initAppUpdate();
   initKeyboardShortcuts();
   await initWindowControls();
   let result = { status: 'error' };

@@ -1,3 +1,4 @@
+import { markFoundUpdateSeen } from './app-update.js';
 import { api } from './desktop-bridge.js';
 import { select } from './element-helpers.js';
 import { saveSettings, settings } from './machine-settings.js';
@@ -26,6 +27,7 @@ function toggle24HourTime() {
 
 async function showSettingsMenu(event) {
   const button = event.currentTarget;
+  markFoundUpdateSeen();
   const autoStartEnabled = await api.getAutoStart();
   const toggleAutoStart = async () => {
     const enabled = await api.setAutoStart(!autoStartEnabled);
