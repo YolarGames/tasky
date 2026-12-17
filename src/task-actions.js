@@ -1,5 +1,4 @@
 import { popCheckbox } from './celebration-effects.js';
-import { todayIsoDate } from './date-time-format.js';
 import { select } from './element-helpers.js';
 import { settings } from './machine-settings.js';
 import { renderProgressSummary } from './progress-summary.js';
@@ -31,9 +30,9 @@ export function changeTaskStatus(taskId, status) {
 }
 export const toggleTaskDone = (taskId) => changeTaskStatus(taskId, isDone(getTask(taskId)) ? 'todo' : 'done');
 function addTask(text) {
-  const { title, time, priority } = parseQuickAddText(text);
+  const { title, time, date, priority } = parseQuickAddText(text);
   const task = {
-    id: createId(), categoryId: settings.activeCategoryId, title, time, status: 'todo', date: todayIsoDate(),
+    id: createId(), categoryId: settings.activeCategoryId, title, time, status: 'todo', date,
     description: '', priority, subtasks: [], notes: '', createdAt: Date.now(),
   };
   recordChange({ type: 'taskAdded', task, afterTaskId: lastIdOf(state.tasks) });
