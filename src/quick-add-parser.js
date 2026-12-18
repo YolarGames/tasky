@@ -2,7 +2,7 @@ import { formatHHMM, toIsoDate, todayIsoDate } from './date-time-format.js';
 import { api } from './desktop-bridge.js';
 import { HOURS_PER_DAY, HOURS_PER_HALF_DAY, MINUTES_PER_HOUR } from './time-units.js';
 
-const QUICK_ADD_PRIORITIES = { high: 'high', med: 'medium', medium: 'medium', low: 'low' };
+const QUICK_ADD_PRIORITIES = { h: 'high', high: 'high', m: 'medium', med: 'medium', medium: 'medium', l: 'low', low: 'low' };
 const CENTURY_START_YEAR = 2000;
 const TWO_DIGIT_YEAR_LENGTH = 2;
 
@@ -49,7 +49,7 @@ function takeTrailingDate(title) {
 
 export function parseQuickAddText(text) {
   let title = text.trim(), time = '', date = '', priority = 'none';
-  const priorityMatch = title.match(/\s!(high|med|medium|low)\b/i);
+  const priorityMatch = title.match(/\s!(high|medium|med|low|h|m|l)\b/i);
   if (priorityMatch) {
     priority = QUICK_ADD_PRIORITIES[priorityMatch[1].toLowerCase()];
     title = title.replace(priorityMatch[0], '');

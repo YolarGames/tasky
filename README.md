@@ -45,7 +45,7 @@ It's a **free and open-source alternative** to paid task widgets and desktop sti
 - Every task has a **status** (To do, In progress, Completed), due **date** and **time**, **priority** (High, Medium, Low, None), **subtasks**, a description and **notes**
 - Built-in date and time pickers; overdue dates are highlighted
 - **Notifications**: a Windows notification when a task's time comes; click it to open the task (turn off from the **⋯** menu)
-- Quick add understands times, dates and priorities: `Gym 6pm`, `Standup at 9:30am`, `Review 17:00`, `Dentist 02.05`, `Trip 02.05.27 9am`, `Pay rent !high`, `Email Sam !low`
+- Quick add understands times, dates and priorities: `Gym 6pm`, `Standup at 9:30am`, `Review 17:00`, `Dentist 02.05`, `Trip 02.05.27 9am`, `Pay rent !high`, `Call mom !m`, `Email Sam !l`
 - Dates follow your system's order (day first or month first); without a year, the next time that date comes round is used
 - Right-click a task to change status or priority, duplicate it, move it to another list, or delete it
 - Deleting a task or clearing completed tasks shows an **Undo** toast
