@@ -44,6 +44,7 @@ export const api = window.tasky || (IN_APP ? null : {
   installUpdate: async () => {},
   quit: () => {},
   openDataFolder: () => {},
+  openLink: async (url) => { window.open(url, '_blank'); },
   systemLocale: navigator.language,
   changeDataFolder: async () => ({ status: 'canceled' }),
   onChangeFolderRequested: () => {},

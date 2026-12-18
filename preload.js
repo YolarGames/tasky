@@ -35,5 +35,6 @@ contextBridge.exposeInMainWorld('tasky', {
   installUpdate: () => ipcRenderer.invoke('app:install-update'),
   quit: () => ipcRenderer.send('app:quit'),
   openDataFolder: () => ipcRenderer.send('app:open-data'),
+  openLink: (url) => ipcRenderer.invoke('app:open-link', url),
   systemLocale: ipcRenderer.sendSync('app:get-system-locale'),
 });

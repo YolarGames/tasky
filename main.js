@@ -2,6 +2,7 @@ const { app, globalShortcut, ipcMain } = require('electron');
 const { log } = require('./main/activity-log');
 const { downloadUpdate, getFoundUpdate, installUpdate, isReceivingUpdates, markUpdateSeen, setReceivingUpdates, startUpdateCheck } = require('./main/app-updater');
 const { enableAutoStartOnFirstLaunch, getAutoStart, setAutoStart } = require('./main/auto-start');
+const { registerExternalLinksIpc } = require('./main/external-links');
 const { preferences, savePreferences } = require('./main/preferences');
 const { registerTaskRemindersIpc } = require('./main/task-reminders');
 const { registerTaskStorageIpc, requestTaskRefreshes } = require('./main/task-storage');
@@ -35,6 +36,7 @@ if (!app.requestSingleInstanceLock()) {
     log('start', app.getVersion(), app.isPackaged ? 'installed' : 'dev', process.execPath);
     enableAutoStartOnFirstLaunch();
     registerAppIpc();
+    registerExternalLinksIpc();
     registerTaskStorageIpc();
     registerTaskRemindersIpc();
     registerWidgetWindowIpc({ onPinnedChanged: buildTrayMenu });
