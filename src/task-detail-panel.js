@@ -7,7 +7,7 @@ import { showDatePicker } from './pickers/date-picker.js';
 import { showTimePicker } from './pickers/time-picker.js';
 import { collapseSidePanel, expandSidePanel, fadeOutSidePanel } from './side-panel.js';
 import { renderSubtasks } from './subtask-list.js';
-import { RESORT_DELAY_AFTER_CHANGE_MS } from './task-actions.js';
+import { RESORT_DELAY_AFTER_CHANGE_MS, warnIfOverdue } from './task-actions.js';
 import { scheduleResort, updateTaskRow, statusPillHtml } from './task-list-view.js';
 import { showPriorityMenu, showStatusMenu, showTaskMenu } from './task-menus.js';
 import { PRIORITIES, getTask, priorityOf, recordChange } from './task-store.js';
@@ -135,6 +135,7 @@ function updateOpenTaskSchedule(fields) {
   renderDateTime();
   updateTaskRow(openTaskId);
   scheduleResort(openTaskId, RESORT_DELAY_AFTER_CHANGE_MS);
+  warnIfOverdue(openTaskId);
 }
 
 export function initTaskDetailPanel() {

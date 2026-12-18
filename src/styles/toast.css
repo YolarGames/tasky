@@ -6,3 +6,4 @@
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
 .toast button { color: var(--toast-action); font-weight: 600; }
+.toast .toast-link { padding: 0; }

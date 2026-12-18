@@ -1,12 +1,13 @@
 import { popCheckbox } from './celebration-effects.js';
 import { select } from './element-helpers.js';
 import { settings } from './machine-settings.js';
+import { isOverdue } from './overdue-tasks.js';
 import { renderProgressSummary } from './progress-summary.js';
 import { parseQuickAddText } from './quick-add-parser.js';
-import { closeDetail, openTaskId, renderDetailPriority, renderDetailStatus } from './task-detail-panel.js';
+import { closeDetail, openDetail, openTaskId, renderDetailPriority, renderDetailStatus } from './task-detail-panel.js';
 import { fadeOutRow, getTaskRow, renderTaskList, updateTaskRow, scheduleResort, statusPillHtml } from './task-list-view.js';
 import { createId, getCategory, getTask, idBeforeIndex, isDone, lastIdOf, recordChange, state } from './task-store.js';
-import { showToast } from './toast.js';
+import { showToast, showToastStartingWithLink } from './toast.js';
 import { refreshAfterChange } from './view-refresh.js';
 
 const TOAST_TITLE_MAX_CHARS = 28;
@@ -28,6 +29,9 @@ export function changeTaskStatus(taskId, status) {
   renderProgressSummary(nowDone);
   scheduleResort(taskId, nowDone ? RESORT_DELAY_AFTER_DONE_MS : RESORT_DELAY_AFTER_CHANGE_MS);
 }
+export function warnIfOverdue(taskId) {
+  if (isOverdue(getTask(taskId))) showToastStartingWithLink('This task', 'is already overdue', () => openDetail(taskId));
+}
 export const toggleTaskDone = (taskId) => changeTaskStatus(taskId, isDone(getTask(taskId)) ? 'todo' : 'done');
 function addTask(text) {
   const { title, time, date, priority } = parseQuickAddText(text);
@@ -38,6 +42,7 @@ function addTask(text) {
   recordChange({ type: 'taskAdded', task, afterTaskId: lastIdOf(state.tasks) });
   refreshAfterChange({ animateList: true });
   getTaskRow(task.id)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  warnIfOverdue(task.id);
 }
 export function deleteTask(taskId) {
   const index = state.tasks.findIndex((task) => task.id === taskId);
