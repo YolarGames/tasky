@@ -21,16 +21,40 @@ const ROW_LEAVE_MS = 260;
 export function statusPillHtml(status, extraClass = '') {
   return `<button class="status-pill status-${status} ${extraClass}"><span class="status-dot"></span>${STATUSES[status].label}</button>`;
 }
+const VISIBLE_CHARACTER = /[^\s\p{Z}\p{Cc}\p{Cf}]/u;
+const hasVisibleText = (text) => VISIBLE_CHARACTER.test(text);
+const cssPixels = (style, property) => parseFloat(style.getPropertyValue(property));
+const layoutWidth = (element) => cssPixels(getComputedStyle(element), 'width');
+function deleteButtonWidthDifferenceWhenShown(row) {
+  const deleteButton = row.querySelector('.delete-button');
+  const currentWidth = layoutWidth(deleteButton) + cssPixels(getComputedStyle(deleteButton), 'margin-left');
+  const rowStyle = getComputedStyle(row);
+  const shownWidth = cssPixels(rowStyle, '--delete-button-shown-width') + cssPixels(rowStyle, '--delete-button-shown-margin');
+  return shownWidth - currentWidth;
+}
+function singleLineWidth(infoLine) {
+  const items = [...infoLine.children];
+  const gapsWidth = cssPixels(getComputedStyle(infoLine), 'column-gap') * (items.length - 1);
+  return items.reduce((width, item) => width + layoutWidth(item), gapsWidth);
+}
+function placeWhenItem(row) {
+  const whenItem = row.querySelector('.meta-when');
+  if (!whenItem?.previousElementSibling) return;
+  whenItem.classList.remove('on-next-line');
+  const widthWithDeleteButtonShown = layoutWidth(row.querySelector('.task-body')) - deleteButtonWidthDifferenceWhenShown(row);
+  whenItem.classList.toggle('on-next-line', singleLineWidth(whenItem.parentElement) > widthWithDeleteButtonShown);
+}
+const placeWhenItemsInTaskList = () => taskListElement.querySelectorAll(':scope > .task').forEach(placeWhenItem);
 function taskRowHtml(task) {
   const completedSubtasks = task.subtasks.filter((subtask) => subtask.done).length;
   const metaItems = [];
   const priority = priorityOf(task);
   if (priority !== 'none') metaItems.push(`<span class="meta-item">${priorityDotHtml(priority)}${PRIORITIES[priority].label}</span>`);
-  if (task.subtasks.length) metaItems.push(`<span class="meta-item">${ICONS.subtasks}${completedSubtasks}/${task.subtasks.length}</span>`);
-  if (task.notes || task.description) metaItems.push(`<span class="meta-item">${ICONS.notes}</span>`);
+  if (task.subtasks.length) metaItems.push(`<span class="meta-item subtasks-progress">${ICONS.subtasks}${completedSubtasks}/${task.subtasks.length}</span>`);
+  if (hasVisibleText(task.notes) || hasVisibleText(task.description)) metaItems.push(`<span class="meta-item notes-indicator">${ICONS.notes}</span>`);
   const shownDate = task.date && task.date !== todayIsoDate() ? formatDateForDisplay(task.date) : '';
   const when = [shownDate, formatTimeForDisplay(task.time)].filter(Boolean).join(', ');
-  if (when) metaItems.push(`<span class="${isOverdue(task) ? 'meta-item overdue' : 'meta-item'}">${escapeHtml(when)}</span>`);
+  if (when) metaItems.push(`<span class="${isOverdue(task) ? 'meta-item meta-when overdue' : 'meta-item meta-when'}">${escapeHtml(when)}</span>`);
   return `
     <li class="task ${isDone(task) ? 'done' : ''} ${task.id === openTaskId ? 'selected' : ''}" data-id="${task.id}" draggable="true">
       <button class="checkbox" title="Complete">${ICONS.check}</button>
@@ -107,6 +131,7 @@ export function renderTaskList({ animate = false } = {}) {
   const completedChildren = completedTasks.length ? [completedLineFor(list, completedTasks.length)] : [];
   const completedRows = completedTasks.length && settings.showDone ? completedTasks.map(rowFor) : [];
   arrangeListChildren(list, [...openChildren, ...completedChildren, ...completedRows]);
+  placeWhenItemsInTaskList();
   if (previousTops) glideChildrenFrom(previousTops);
 }
 export function fadeOutRow(row, afterFade) {
@@ -129,6 +154,7 @@ export function updateTaskRow(taskId) {
   const row = getTaskRow(taskId);
   if (!row) return;
   applyTaskToRow(row, getTask(taskId));
+  placeWhenItem(row);
 }
 const taskListElement = select('#taskList');
 const visibleOpenTasks = () => sortOpenTasks(getCurrentCategoryTasks());
@@ -189,4 +215,5 @@ export function initTaskListView() {
     showTaskMenu(row.dataset.id, { x: event.clientX, y: event.clientY });
   });
   enableTaskRowReordering();
+  new ResizeObserver(placeWhenItemsInTaskList).observe(taskListElement);
 }

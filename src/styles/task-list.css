@@ -67,18 +67,22 @@
 }
 .done .task-title { color: var(--text-muted); }
 .done .task-title::after { width: 100%; }
-.task-meta { display: flex; gap: 8px; margin-top: 2px; font-size: 11.5px; color: var(--text-muted); align-items: center; }
+.task-meta { display: flex; flex-wrap: wrap; gap: 0 8px; margin-top: 2px; font-size: 11.5px; color: var(--text-muted); align-items: center; }
 .task-meta:empty { display: none; }
 .priority-dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
-.task-meta .meta-item { display: inline-flex; align-items: center; gap: 4px; }
+.task-meta .meta-item { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .task-meta .meta-item.overdue { color: var(--overdue-text); }
+.task-meta .meta-item.on-next-line { flex-basis: 100%; }
 .task-meta svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2; }
+.task-meta .notes-indicator svg { --meta-icon-empty-side: 2px; margin-inline: calc(-1 * var(--meta-icon-empty-side)); }
+.task-meta .meta-item.subtasks-progress { gap: 0; }
 .delete-button {
   width: 0; height: 24px; margin-left: -12px; border-radius: 7px; opacity: 0; flex: none; overflow: hidden;
   display: grid; place-items: center; color: var(--text-muted);
   transition: opacity .15s, width .2s var(--ease), margin .2s var(--ease), color .15s, background .15s;
 }
-.task:hover .delete-button { opacity: 1; width: 24px; margin-left: -4px; }
+.task { --delete-button-shown-width: 24px; --delete-button-shown-margin: -4px; }
+.task:hover .delete-button { opacity: 1; width: var(--delete-button-shown-width); margin-left: var(--delete-button-shown-margin); }
 .delete-button:hover { color: var(--pink); background: var(--pink-background); }
 .delete-button svg { width: 13px; height: 13px; stroke: currentColor; stroke-width: 2; fill: none; stroke-linecap: round; }
 
