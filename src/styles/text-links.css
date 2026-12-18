@@ -1,0 +1,2 @@
+.text-link { color: var(--accent); }
+.text-link:hover { text-decoration: underline; }

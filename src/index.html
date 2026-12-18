@@ -20,6 +20,7 @@
   <link rel="stylesheet" href="styles/toast.css" />
   <link rel="stylesheet" href="styles/status-pill.css" />
   <link rel="stylesheet" href="styles/pickers.css" />
+  <link rel="stylesheet" href="styles/text-links.css" />
 </head>
 <body>
   <div class="card" id="card">
@@ -85,6 +86,7 @@
 
         <div class="detail-scroll">
           <textarea id="detailDescription" class="detail-description" rows="2" placeholder="Add a description…"></textarea>
+          <div id="detailDescriptionView" class="detail-description linked-text-view" tabindex="0" hidden></div>
 
           <div class="properties">
             <div class="property">
@@ -115,6 +117,7 @@
 
           <div class="section-header"><span>Notes</span></div>
           <textarea id="detailNotes" class="detail-notes" rows="3" placeholder="Write anything… ✨"></textarea>
+          <div id="detailNotesView" class="detail-notes linked-text-view" tabindex="0" hidden></div>
 
           <div class="detail-created muted" id="detailCreated"></div>
         </div>
