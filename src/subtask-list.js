@@ -1,11 +1,11 @@
 import { popCheckbox } from './celebration-effects.js';
-import { fitTextareaHeight, select } from './element-helpers.js';
-import { escapeHtml } from './html-escaping.js';
+import { caretOffsetWithin, fitTextareaHeight, placeCaret, select, textOffsetFromPoint } from './element-helpers.js';
 import { ICONS } from './icons.js';
 import { enableRowReordering } from './list-reordering.js';
 import { isBeingEdited, openTaskId } from './task-detail-panel.js';
 import { updateTaskRow } from './task-list-view.js';
 import { createId, getTask, lastIdOf, recordChange } from './task-store.js';
+import { linkAt, linkifiedHtml, openLink } from './text-links.js';
 
 const subtaskListElement = select('#detailSubtasks');
 let subtaskRedrawSkippedWhileEditing = false;
@@ -25,7 +25,7 @@ export function renderSubtasks() {
   subtaskListElement.innerHTML = task.subtasks.map((subtask) => `
     <li class="subtask ${subtask.done ? 'done' : ''}" data-id="${subtask.id}" draggable="true">
       <button class="checkbox ${subtask.done ? 'on' : ''}">${ICONS.check}</button>
-      <span class="subtask-text" spellcheck="false">${escapeHtml(subtask.text)}</span>
+      <span class="subtask-text" spellcheck="false">${linkifiedHtml(subtask.text)}</span>
       <button class="delete-button" title="Remove">${ICONS.close}</button>
     </li>`).join('');
 }
@@ -35,12 +35,32 @@ let subtaskTextWhenEditingStarted = '';
 
 function startEditingSubtask(row, textElement, clickEvent) {
   subtaskTextWhenEditingStarted = textElement.textContent;
+  const caretOffset = textOffsetFromPoint(textElement, clickEvent.clientX, clickEvent.clientY);
+  textElement.textContent = subtaskTextWhenEditingStarted;
   row.draggable = false;
   textElement.contentEditable = 'plaintext-only';
   textElement.focus();
-  const caret = document.caretRangeFromPoint(clickEvent.clientX, clickEvent.clientY);
-  getSelection().removeAllRanges();
-  getSelection().addRange(caret);
+  placeCaret(textElement, caretOffset);
+}
+
+function handleSubtaskTextClick(row, textElement, event) {
+  if (textElement.isContentEditable) {
+    const url = event.ctrlKey && linkAt(textElement.textContent, caretOffsetWithin(textElement));
+    if (url) openLink(url);
+    return;
+  }
+  const link = event.target.closest('.text-link');
+  if (link && event.ctrlKey) return openLink(link.dataset.url);
+  startEditingSubtask(row, textElement, event);
+}
+
+function openSubtaskLinkOnDoubleClick(event) {
+  const textElement = event.target.closest('.subtask-text');
+  const isDoubleClickWhileEditing = event.detail === 2 && textElement?.isContentEditable;
+  const url = isDoubleClickWhileEditing && linkAt(textElement.textContent, caretOffsetWithin(textElement)); if (!url) return;
+  event.preventDefault();
+  openLink(url);
+  textElement.blur();
 }
 
 function enableSubtaskRowReordering() {
@@ -92,8 +112,8 @@ export function initSubtaskList() {
     } else if (event.target.closest('.delete-button')) {
       recordChange({ type: 'subtaskDeleted', taskId: openTaskId, subtaskId: subtask.id });
       refreshSubtasksAfterChange();
-    } else if (event.target.closest('.subtask-text') && !event.target.isContentEditable) {
-      startEditingSubtask(row, event.target.closest('.subtask-text'), event);
+    } else if (event.target.closest('.subtask-text')) {
+      handleSubtaskTextClick(row, event.target.closest('.subtask-text'), event);
     }
   });
   subtaskListElement.addEventListener('focusout', (event) => {
@@ -104,8 +124,10 @@ export function initSubtaskList() {
     const subtask = getOpenTaskSubtask(row.dataset.id);
     const textChanged = event.target.textContent !== subtaskTextWhenEditingStarted;
     if (subtask && textChanged) recordChange({ type: 'subtaskUpdated', taskId: openTaskId, subtaskId: subtask.id, fields: { text: event.target.textContent } });
+    event.target.innerHTML = linkifiedHtml(event.target.textContent);
     if (subtaskRedrawSkippedWhileEditing) renderSubtasks();
   });
+  subtaskListElement.addEventListener('mousedown', openSubtaskLinkOnDoubleClick);
   subtaskListElement.addEventListener('keydown', (event) => {
     if (event.key === 'Enter' && event.target.classList.contains('subtask-text')) { event.preventDefault(); event.target.blur(); }
   });

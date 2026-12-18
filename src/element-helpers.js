@@ -14,6 +14,15 @@ export function textOffsetFromPoint(element, x, y) {
   return clickedPastText ? element.textContent.length : textOffsetWithin(element, caret.startContainer, caret.startOffset);
 }
 
+export const caretOffsetWithin = (element) => textOffsetWithin(element, getSelection().anchorNode, getSelection().anchorOffset);
+
+export function placeCaret(element, offset) {
+  const range = document.createRange();
+  range.setStart(element.firstChild ?? element, offset);
+  getSelection().removeAllRanges();
+  getSelection().addRange(range);
+}
+
 export function elementFromHtml(html) {
   const template = document.createElement('template');
   template.innerHTML = html.trim();
