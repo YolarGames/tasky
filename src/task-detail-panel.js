@@ -7,22 +7,63 @@ import { showDatePicker } from './pickers/date-picker.js';
 import { showTimePicker } from './pickers/time-picker.js';
 import { collapseSidePanel, expandSidePanel, fadeOutSidePanel } from './side-panel.js';
 import { renderSubtasks } from './subtask-list.js';
-import { RESORT_DELAY_AFTER_CHANGE_MS, warnIfOverdue } from './task-actions.js';
-import { scheduleResort, updateTaskRow, statusPillHtml } from './task-list-view.js';
+import { setTasksSchedule } from './task-actions.js';
+import { markSelectedRows, updateTaskRow, statusPillHtml } from './task-list-view.js';
 import { showPriorityMenu, showStatusMenu, showTaskMenu } from './task-menus.js';
 import { PRIORITIES, getTask, priorityOf, recordChange } from './task-store.js';
 import { linkAt, linkifiedHtml, openLink } from './text-links.js';
 
 const DETAIL_SWAP_OPACITY = 0.4;
+const MIXED_LABEL = 'Mixed';
+const MIXED_VALUES = Symbol('mixed values');
+const CHEVRON_HTML = '<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>';
 
 export let openTaskId = null;
+export let selectedTaskIds = [];
+let selectionAnchorId = null;
 let detailAnimation = Promise.resolve();
 
-export async function openDetail(taskId) {
+export const isTaskSelected = (taskId) => selectedTaskIds.includes(taskId);
+const isBulkSelection = () => selectedTaskIds.length > 1;
+export const tasksActedOnFrom = (taskId) => (isBulkSelection() && isTaskSelected(taskId) ? selectedTaskIds : [taskId]);
+
+export function openDetail(taskId) {
+  selectionAnchorId = taskId;
+  return showSelection([taskId]);
+}
+
+export function toggleTaskSelected(taskId) {
+  selectionAnchorId = taskId;
+  return showSelection(isTaskSelected(taskId) ? selectedTaskIds.filter((id) => id !== taskId) : [...selectedTaskIds, taskId]);
+}
+
+export function selectRangeTo(taskId, visibleTaskIds) {
+  if (!selectedTaskIds.length) return openDetail(taskId);
+  const anchorIndex = visibleTaskIds.indexOf(selectionAnchorId);
+  const clickedIndex = visibleTaskIds.indexOf(taskId);
+  const anchorIsVisible = anchorIndex >= 0;
+  const rangeIds = anchorIsVisible ? visibleTaskIds.slice(Math.min(anchorIndex, clickedIndex), Math.max(anchorIndex, clickedIndex) + 1) : [taskId];
+  selectionAnchorId = taskId;
+  return showSelection([...selectedTaskIds, ...rangeIds.filter((id) => !isTaskSelected(id))]);
+}
+
+export function selectTasks(taskIds) {
+  selectionAnchorId = taskIds.at(-1);
+  return showSelection(taskIds);
+}
+
+export function deselectTasks(taskIds) {
+  if (!taskIds.some(isTaskSelected)) return;
+  return showSelection(selectedTaskIds.filter((id) => !taskIds.includes(id)));
+}
+
+async function showSelection(taskIds) {
+  if (!taskIds.length) return closeDetail();
   if (patchNotesOpen) await closePatchNotes();
   acceptFocusedField();
-  openTaskId = taskId;
-  document.querySelectorAll('.task').forEach((row) => row.classList.toggle('selected', row.dataset.id === taskId));
+  selectedTaskIds = taskIds;
+  openTaskId = isBulkSelection() ? null : taskIds[0];
+  markSelectedRows();
   fillDetail();
   const detailAlreadyOpen = document.body.classList.contains('expanded');
   if (detailAlreadyOpen) {
@@ -37,19 +78,21 @@ export async function openDetail(taskId) {
     fitDetailTextareas();
   })();
   await detailAnimation;
-  const task = getTask(taskId);
+  const task = openTaskId && getTask(openTaskId);
   if (task && task.title === '') select('#detailTitle').focus();
 }
 
 export async function closeDetail() {
-  if (patchNotesOpen || (!openTaskId && !document.body.classList.contains('expanded'))) return;
+  if (patchNotesOpen || (!selectedTaskIds.length && !document.body.classList.contains('expanded'))) return;
   acceptFocusedField();
   openTaskId = null;
-  document.querySelectorAll('.task.selected').forEach((row) => row.classList.remove('selected'));
+  selectedTaskIds = [];
+  selectionAnchorId = null;
+  markSelectedRows();
   await detailAnimation;
   detailAnimation = (async () => {
     await fadeOutSidePanel();
-    const reopenedWhileClosing = openTaskId;
+    const reopenedWhileClosing = selectedTaskIds.length > 0;
     if (reopenedWhileClosing) { document.body.classList.add('open'); return; }
     await collapseSidePanel();
   })();
@@ -57,14 +100,25 @@ export async function closeDetail() {
 }
 
 export function refreshDetail() {
-  if (!openTaskId) return;
-  if (!getTask(openTaskId)) return closeDetail();
+  if (!selectedTaskIds.length) return;
+  const isInActiveList = (taskId) => getTask(taskId)?.categoryId === settings.activeCategoryId;
+  const goneTaskIds = selectedTaskIds.filter((taskId) => !isInActiveList(taskId));
+  if (goneTaskIds.length) return deselectTasks(goneTaskIds);
   fillDetail();
 }
 
 const fitDetailTextareas = () => ['#detailTitle', '#detailDescription', '#detailNotes'].forEach((selector) => fitTextareaHeight(select(selector)));
 
 function fillDetail() {
+  select('#detailPanel').classList.toggle('bulk-selection', isBulkSelection());
+  if (isBulkSelection()) select('#detailSelectionCount').textContent = `${selectedTaskIds.length} tasks selected`;
+  else fillSingleTaskFields();
+  renderDetailStatus();
+  renderDetailPriority();
+  renderDateTime();
+}
+
+function fillSingleTaskFields() {
   const task = getTask(openTaskId);
 
   showUnlessFocused(select('#detailTitle'), task.title);
@@ -73,12 +127,25 @@ function fillDetail() {
 
   requestAnimationFrame(fitDetailTextareas);
 
-  renderDetailStatus();
-  renderDetailPriority();
-  renderDateTime();
   renderSubtasks();
   renderCreated();
 }
+
+const selectedTasks = () => selectedTaskIds.map(getTask);
+
+function sharedValueOfSelected(readValue) {
+  const values = new Set(selectedTasks().map(readValue));
+  return values.size === 1 ? [...values][0] : MIXED_VALUES;
+}
+
+function sharedValueOrEmpty(readValue) {
+  const value = sharedValueOfSelected(readValue);
+  return value === MIXED_VALUES ? '' : value;
+}
+
+const dateOf = (task) => task.date || '';
+const timeOf = (task) => task.time || '';
+const mixedChipHtml = (chevronHtml) => `<span class="chip mixed-values">${MIXED_LABEL}${chevronHtml}</span>`;
 
 export function renderCreated() {
   const task = getTask(openTaskId);
@@ -86,24 +153,29 @@ export function renderCreated() {
   select('#detailCreated').textContent = 'Created ' + createdText;
 }
 
+function renderScheduleButton(button, label, sharedValue, formatValue) {
+  const isMixed = sharedValue === MIXED_VALUES;
+  label.textContent = isMixed ? MIXED_LABEL : sharedValue ? formatValue(sharedValue) : 'Empty';
+  button.classList.toggle('empty', isMixed || !sharedValue);
+}
+
 export function renderDateTime() {
-  const task = getTask(openTaskId);
-  select('#detailDateLabel').textContent = task.date ? formatDateForDisplay(task.date) : 'Empty';
-  select('#detailDateButton').classList.toggle('empty', !task.date);
-  select('#detailDateButton').classList.toggle('overdue', isDateOverdue(task));
-  select('#detailTimeLabel').textContent = task.time ? formatTimeForDisplay(task.time) : 'Empty';
-  select('#detailTimeButton').classList.toggle('empty', !task.time);
+  const sharedDate = sharedValueOfSelected(dateOf);
+  renderScheduleButton(select('#detailDateButton'), select('#detailDateLabel'), sharedDate, formatDateForDisplay);
+  select('#detailDateButton').classList.toggle('overdue', sharedDate !== MIXED_VALUES && selectedTasks().every(isDateOverdue));
+  renderScheduleButton(select('#detailTimeButton'), select('#detailTimeLabel'), sharedValueOfSelected(timeOf), formatTimeForDisplay);
 }
 
 export function renderDetailStatus() {
-  const task = getTask(openTaskId);
-  select('#detailStatus').innerHTML = statusPillHtml(task.status, 'large');
+  const sharedStatus = sharedValueOfSelected((task) => task.status);
+  select('#detailStatus').innerHTML = sharedStatus === MIXED_VALUES ? mixedChipHtml('') : statusPillHtml(sharedStatus, 'large');
 }
 
 export function renderDetailPriority() {
-  const priority = priorityOf(getTask(openTaskId));
-  const label = priority === 'none' ? 'Set priority' : PRIORITIES[priority].label;
-  select('#detailPriority').innerHTML = `<span class="chip priority-${priority}">${label}<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></span>`;
+  const sharedPriority = sharedValueOfSelected(priorityOf);
+  if (sharedPriority === MIXED_VALUES) { select('#detailPriority').innerHTML = mixedChipHtml(CHEVRON_HTML); return; }
+  const label = sharedPriority === 'none' ? 'Set priority' : PRIORITIES[sharedPriority].label;
+  select('#detailPriority').innerHTML = `<span class="chip priority-${sharedPriority}">${label}${CHEVRON_HTML}</span>`;
 }
 
 function bindDetailTextField(textarea, field, onEditingEnded = () => {}) {
@@ -180,16 +252,8 @@ export function acceptFocusedField() {
   document.activeElement.blur();
 }
 
-function updateOpenTaskSchedule(fields) {
-  recordChange({ type: 'taskUpdated', taskId: openTaskId, fields });
-  renderDateTime();
-  updateTaskRow(openTaskId);
-  scheduleResort(openTaskId, RESORT_DELAY_AFTER_CHANGE_MS);
-  warnIfOverdue(openTaskId);
-}
-
 export function initTaskDetailPanel() {
-  select('#detailStatus').onclick = (event) => showStatusMenu(event.currentTarget, getTask(openTaskId));
+  select('#detailStatus').onclick = (event) => showStatusMenu(event.currentTarget, selectedTaskIds);
   bindDetailTextField(select('#detailTitle'), 'title');
   bindLinkedTextField('#detailDescription', '#detailDescriptionView', 'description');
   bindLinkedTextField('#detailNotes', '#detailNotesView', 'notes');
@@ -199,9 +263,9 @@ export function initTaskDetailPanel() {
     const description = select('#detailDescription');
     startEditingLinkedText(description, select('#detailDescriptionView'), description.value.length);
   });
-  select('#detailDateButton').onclick = (event) => showDatePicker(event.currentTarget, getTask(openTaskId).date, (date) => updateOpenTaskSchedule({ date }));
-  select('#detailTimeButton').onclick = (event) => showTimePicker(event.currentTarget, getTask(openTaskId).time, (time) => updateOpenTaskSchedule({ time }));
-  select('#detailPriority').onclick = (event) => showPriorityMenu(event.currentTarget, getTask(openTaskId));
+  select('#detailDateButton').onclick = (event) => showDatePicker(event.currentTarget, sharedValueOrEmpty(dateOf), (date) => setTasksSchedule(selectedTaskIds, { date }));
+  select('#detailTimeButton').onclick = (event) => showTimePicker(event.currentTarget, sharedValueOrEmpty(timeOf), (time) => setTasksSchedule(selectedTaskIds, { time }));
+  select('#detailPriority').onclick = (event) => showPriorityMenu(event.currentTarget, selectedTaskIds);
   select('#detailCloseButton').onclick = closeDetail;
-  select('#detailMoreButton').onclick = (event) => showTaskMenu(openTaskId, event.currentTarget, { offerOpenDetails: false });
+  select('#detailMoreButton').onclick = (event) => showTaskMenu([openTaskId], event.currentTarget, { offerOpenDetails: false });
 }

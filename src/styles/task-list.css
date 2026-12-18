@@ -82,8 +82,10 @@
   transition: opacity .15s, width .2s var(--ease), margin .2s var(--ease), color .15s, background .15s;
 }
 .task { --delete-button-shown-width: 24px; --delete-button-shown-margin: -4px; }
-.task:hover .delete-button { opacity: 1; width: var(--delete-button-shown-width); margin-left: var(--delete-button-shown-margin); }
-.delete-button:hover { color: var(--pink); background: var(--pink-background); }
+.task:hover .delete-button,
+.task-list:has(.task.selected:hover) .task.selected .delete-button { opacity: 1; width: var(--delete-button-shown-width); margin-left: var(--delete-button-shown-margin); }
+.delete-button:hover,
+.task-list:has(.task.selected .delete-button:hover) .task.selected .delete-button { color: var(--pink); background: var(--pink-background); }
 .delete-button svg { width: 13px; height: 13px; stroke: currentColor; stroke-width: 2; fill: none; stroke-linecap: round; }
 
 .empty { text-align: center; color: var(--text-muted); padding: 30px 10px; font-size: 13px; animation: taskIn .5s var(--ease) both; }

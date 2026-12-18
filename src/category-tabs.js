@@ -1,12 +1,12 @@
 import { glideFromOffset } from './animation-timing.js';
 import { select } from './element-helpers.js';
 import { escapeHtml } from './html-escaping.js';
-import { enableRowReordering } from './list-reordering.js';
+import { enableRowReordering, findItemToFollow } from './list-reordering.js';
 import { saveSettings, settings } from './machine-settings.js';
 import { closeMenu, showMenu } from './popup-menu.js';
 import { renderProgressSummary } from './progress-summary.js';
-import { moveTaskToCategory } from './task-actions.js';
-import { closeDetail, isBeingEdited } from './task-detail-panel.js';
+import { moveTasksToCategory } from './task-actions.js';
+import { closeDetail, isBeingEdited, tasksActedOnFrom } from './task-detail-panel.js';
 import { endTaskDrag, getDraggedTask, renderTaskList } from './task-list-view.js';
 import { categoryIndex, createId, getCategory, idBeforeIndex, lastIdOf, recordChange, state } from './task-store.js';
 import { showToast } from './toast.js';
@@ -71,10 +71,10 @@ function enableTaskDropIntoTabs() {
   tabsElement.addEventListener('drop', (event) => {
     if (!getDraggedTask()) return;
     event.preventDefault();
-    const taskId = getDraggedTask().id;
+    const taskIds = tasksActedOnFrom(getDraggedTask().id);
     const categoryId = findTaskDropTab(event).dataset.id;
     endTaskDrag();
-    moveTaskToCategory(taskId, categoryId);
+    moveTasksToCategory(taskIds, categoryId);
   });
 }
 
@@ -84,7 +84,7 @@ export function initCategoryTabs() {
     rowSelector: CATEGORY_TAB_SELECTOR,
     getItems: () => state.categories,
     findItem: getCategory,
-    onReorder: (category, categoryToFollow) => moveCategoryAfter(category.id, categoryToFollow?.id ?? null),
+    onReorder: (category, dropTarget) => moveCategoryAfter(category.id, findItemToFollow(state.categories, category, dropTarget)?.id ?? null),
   });
   enableTaskDropIntoTabs();
   tabsElement.addEventListener('dragover', (event) => {

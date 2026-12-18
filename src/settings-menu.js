@@ -7,7 +7,7 @@ import { closeMenu, showMenu } from './popup-menu.js';
 import { createSortingMenuRow } from './sorting-menu-row.js';
 import { startWithData } from './startup.js';
 import { focusAddTaskInput } from './task-actions.js';
-import { closeDetail, openTaskId, renderCreated, renderDateTime } from './task-detail-panel.js';
+import { closeDetail, openTaskId, renderCreated, renderDateTime, selectedTaskIds } from './task-detail-panel.js';
 import { renderTaskList } from './task-list-view.js';
 import { scheduleTaskReminders } from './task-reminders.js';
 import { savePendingChangesNow, state } from './task-store.js';
@@ -25,7 +25,8 @@ function toggle24HourTime() {
   settings.use24HourTime = !settings.use24HourTime;
   saveSettings();
   renderTaskList();
-  if (openTaskId) { renderDateTime(); renderCreated(); }
+  if (selectedTaskIds.length) renderDateTime();
+  if (openTaskId) renderCreated();
   scheduleTaskReminders();
 }
 

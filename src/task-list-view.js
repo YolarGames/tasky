@@ -7,8 +7,8 @@ import { ICONS } from './icons.js';
 import { enableRowReordering, orderAfterDrop } from './list-reordering.js';
 import { saveSettings, settings } from './machine-settings.js';
 import { isOverdue, refreshWhenNextTaskIsOverdue } from './overdue-tasks.js';
-import { clearCompleted, deleteTask, toggleTaskDone } from './task-actions.js';
-import { closeDetail, openDetail, openTaskId } from './task-detail-panel.js';
+import { clearCompleted, deleteTasks, toggleTasksDone } from './task-actions.js';
+import { closeDetail, isTaskSelected, openDetail, openTaskId, selectRangeTo, tasksActedOnFrom, toggleTaskSelected } from './task-detail-panel.js';
 import { priorityDotHtml, showStatusMenu, showTaskMenu } from './task-menus.js';
 import { PRIORITIES, STATUSES, getCurrentCategoryTasks, getTask, isDone, priorityOf, recordChange } from './task-store.js';
 import { sortOpenTasks } from './task-sorting.js';
@@ -56,7 +56,7 @@ function taskRowHtml(task) {
   const when = [shownDate, formatTimeForDisplay(task.time)].filter(Boolean).join(', ');
   if (when) metaItems.push(`<span class="${isOverdue(task) ? 'meta-item meta-when overdue' : 'meta-item meta-when'}">${escapeHtml(when)}</span>`);
   return `
-    <li class="task ${isDone(task) ? 'done' : ''} ${task.id === openTaskId ? 'selected' : ''}" data-id="${task.id}" draggable="true">
+    <li class="task ${isDone(task) ? 'done' : ''} ${isTaskSelected(task.id) ? 'selected' : ''}" data-id="${task.id}" draggable="true">
       <button class="checkbox" title="Complete">${ICONS.check}</button>
       <div class="task-body">
         <div class="task-title">${escapeHtml(task.title)}</div>
@@ -78,7 +78,7 @@ function createTaskRow(task, rowIndex) {
 function applyTaskToRow(row, task) {
   const freshRow = elementFromHtml(taskRowHtml(task));
   row.classList.toggle('done', isDone(task));
-  row.classList.toggle('selected', task.id === openTaskId);
+  row.classList.toggle('selected', isTaskSelected(task.id));
   const body = row.querySelector('.task-body');
   const freshBody = freshRow.querySelector('.task-body');
   if (!body.isEqualNode(freshBody)) body.replaceWith(freshBody);
@@ -134,22 +134,27 @@ export function renderTaskList({ animate = false } = {}) {
   placeWhenItemsInTaskList();
   if (previousTops) glideChildrenFrom(previousTops);
 }
-export function fadeOutRow(row, afterFade) {
-  row.style.height = row.offsetHeight + 'px';
-  row.classList.add('leaving');
+export function fadeOutRows(rows, afterFade) {
+  rows.forEach((row) => {
+    row.style.height = row.offsetHeight + 'px';
+    row.classList.add('leaving');
+  });
   setTimeout(afterFade, ROW_LEAVE_MS);
 }
 let resortTimer;
-export function scheduleResort(taskId, delay = 0) {
+export function scheduleResort(taskIds, delay = 0) {
   clearTimeout(resortTimer);
   resortTimer = setTimeout(() => {
-    const task = getTask(taskId);
-    const row = getTaskRow(taskId);
-    const rowWillBeHidden = task && row && isDone(task) && !settings.showDone;
-    if (rowWillBeHidden) fadeOutRow(row, () => renderTaskList({ animate: true }));
+    const willBeHidden = (taskId) => {
+      const task = getTask(taskId);
+      return task && isDone(task) && !settings.showDone;
+    };
+    const rowsToHide = taskIds.filter(willBeHidden).map(getTaskRow).filter(Boolean);
+    if (rowsToHide.length) fadeOutRows(rowsToHide, () => renderTaskList({ animate: true }));
     else renderTaskList({ animate: true });
   }, delay);
 }
+export const markSelectedRows = () => taskListElement.querySelectorAll(':scope > .task').forEach((row) => row.classList.toggle('selected', isTaskSelected(row.dataset.id)));
 export function updateTaskRow(taskId) {
   const row = getTaskRow(taskId);
   if (!row) return;
@@ -158,18 +163,22 @@ export function updateTaskRow(taskId) {
 }
 const taskListElement = select('#taskList');
 const visibleOpenTasks = () => sortOpenTasks(getCurrentCategoryTasks());
+const visibleTaskIds = () => [...taskListElement.querySelectorAll(':scope > .task')].map((row) => row.dataset.id);
+const tasksMovedWith = (dragged) => tasksActedOnFrom(dragged.id).map(getTask);
+const orderAfterTaskDrop = (dragged, target) => orderAfterDrop(visibleOpenTasks(), dragged, target, tasksMovedWith(dragged));
 function sortKeepsDropPlace(dragged, target) {
-  const tasksAfterDrop = orderAfterDrop(visibleOpenTasks(), dragged, target);
+  const tasksAfterDrop = orderAfterTaskDrop(dragged, target);
   return sortOpenTasks(tasksAfterDrop).every((task, index) => task === tasksAfterDrop[index]);
 }
-const canReorderOnto = (dragged, target) =>
-  target !== dragged &&
-  !isDone(dragged) &&
-  !isDone(target) &&
-  sortKeepsDropPlace(dragged, target);
-function arrangeAfter(task, taskToFollow) {
-  const arrangedTasks = visibleOpenTasks().filter((other) => other !== task);
-  arrangedTasks.splice(arrangedTasks.indexOf(taskToFollow) + 1, 0, task);
+function canReorderOnto(dragged, target) {
+  const movedTasks = tasksMovedWith(dragged);
+  return !movedTasks.includes(target) &&
+    !movedTasks.some(isDone) &&
+    !isDone(target) &&
+    sortKeepsDropPlace(dragged, target);
+}
+function arrangeByDrop(dragged, target) {
+  const arrangedTasks = orderAfterTaskDrop(dragged, target);
   recordChange({ type: 'tasksArranged', taskIds: arrangedTasks.map((arrangedTask) => arrangedTask.id) });
 }
 let taskRowReordering = null;
@@ -182,8 +191,8 @@ function enableTaskRowReordering() {
     getItems: visibleOpenTasks,
     findItem: getTask,
     canReorder: canReorderOnto,
-    onReorder: (task, taskToFollow) => {
-      arrangeAfter(task, taskToFollow);
+    onReorder: (dragged, dropTarget) => {
+      arrangeByDrop(dragged, dropTarget);
       refreshAfterChange({ animateList: true });
     },
     onDragEnd: clearTabDropIntoMarks,
@@ -201,18 +210,25 @@ export function initTaskListView() {
     const row = event.target.closest('.task');
     if (!row) return;
     const taskId = row.dataset.id;
-    if (event.target.closest('.checkbox')) return toggleTaskDone(taskId);
-    if (event.target.closest('.delete-button')) return deleteTask(taskId);
+    if (event.target.closest('.checkbox')) return toggleTasksDone(tasksActedOnFrom(taskId));
+    if (event.target.closest('.delete-button')) return deleteTasks(tasksActedOnFrom(taskId));
     const statusPill = event.target.closest('.status-pill');
-    if (statusPill) return showStatusMenu(statusPill, getTask(taskId));
+    if (statusPill) return showStatusMenu(statusPill, tasksActedOnFrom(taskId));
+    if (event.ctrlKey || event.metaKey) return toggleTaskSelected(taskId);
+    if (event.shiftKey) return selectRangeTo(taskId, visibleTaskIds());
     if (openTaskId === taskId) closeDetail();
     else openDetail(taskId);
+  });
+  taskListElement.addEventListener('mousedown', (event) => {
+    const isRangeSelectOnRow = event.shiftKey && event.target.closest('.task');
+    if (isRangeSelectOnRow) event.preventDefault();
   });
   taskListElement.addEventListener('contextmenu', (event) => {
     const row = event.target.closest('.task');
     if (!row) return;
     event.preventDefault();
-    showTaskMenu(row.dataset.id, { x: event.clientX, y: event.clientY });
+    const taskIds = tasksActedOnFrom(row.dataset.id);
+    showTaskMenu(taskIds, { x: event.clientX, y: event.clientY }, { offerOpenDetails: taskIds.length === 1 });
   });
   enableTaskRowReordering();
   new ResizeObserver(placeWhenItemsInTaskList).observe(taskListElement);

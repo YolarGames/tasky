@@ -1,7 +1,7 @@
 import { popCheckbox } from './celebration-effects.js';
 import { caretOffsetWithin, fitTextareaHeight, placeCaret, select, textOffsetFromPoint } from './element-helpers.js';
 import { ICONS } from './icons.js';
-import { enableRowReordering } from './list-reordering.js';
+import { enableRowReordering, findItemToFollow } from './list-reordering.js';
 import { isBeingEdited, openTaskId } from './task-detail-panel.js';
 import { updateTaskRow } from './task-list-view.js';
 import { createId, getTask, lastIdOf, recordChange } from './task-store.js';
@@ -69,7 +69,8 @@ function enableSubtaskRowReordering() {
     rowSelector: '.subtask',
     getItems: () => getTask(openTaskId).subtasks,
     findItem: getOpenTaskSubtask,
-    onReorder: (subtask, subtaskToFollow) => {
+    onReorder: (subtask, dropTarget) => {
+      const subtaskToFollow = findItemToFollow(getTask(openTaskId).subtasks, subtask, dropTarget);
       recordChange({ type: 'subtaskMoved', taskId: openTaskId, subtaskId: subtask.id, afterSubtaskId: subtaskToFollow?.id ?? null });
       renderSubtasks();
     },

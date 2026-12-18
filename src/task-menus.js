@@ -1,50 +1,52 @@
 import { showMenu } from './popup-menu.js';
-import { changeTaskStatus, deleteTask, duplicateTask, moveTaskToCategory, setTaskPriority } from './task-actions.js';
+import { changeTasksStatus, deleteTasks, duplicateTasks, moveTasksToCategory, setTasksPriority } from './task-actions.js';
 import { openDetail } from './task-detail-panel.js';
 import { PRIORITIES, STATUSES, getTask, priorityOf, state } from './task-store.js';
 
 const statusIconHtml = (status) => `<span class="status-pill status-${status} icon-only"><span class="status-dot"></span></span>`;
 export const priorityDotHtml = (priority) => `<span class="priority-dot" style="background:${PRIORITIES[priority].color}"></span>`;
 
-const statusMenuItems = (task) => Object.keys(STATUSES).map((status) => ({
+const allTasksHave = (taskIds, readValue, value) => taskIds.every((taskId) => readValue(getTask(taskId)) === value);
+
+const statusMenuItems = (taskIds) => Object.keys(STATUSES).map((status) => ({
   icon: statusIconHtml(status),
   label: STATUSES[status].label,
-  checked: task.status === status,
-  onClick: () => changeTaskStatus(task.id, status),
+  checked: allTasksHave(taskIds, (task) => task.status, status),
+  onClick: () => changeTasksStatus(taskIds, status),
 }));
 
-const priorityMenuItems = (task) => Object.keys(PRIORITIES).map((priority) => ({
+const priorityMenuItems = (taskIds) => Object.keys(PRIORITIES).map((priority) => ({
   icon: priorityDotHtml(priority),
   label: PRIORITIES[priority].label,
-  checked: priorityOf(task) === priority,
-  onClick: () => setTaskPriority(task.id, priority),
+  checked: allTasksHave(taskIds, priorityOf, priority),
+  onClick: () => setTasksPriority(taskIds, priority),
 }));
 
-export const showStatusMenu = (anchor, task) => showMenu(anchor, statusMenuItems(task));
-export const showPriorityMenu = (anchor, task) => showMenu(anchor, priorityMenuItems(task));
+export const showStatusMenu = (anchor, taskIds) => showMenu(anchor, statusMenuItems(taskIds));
+export const showPriorityMenu = (anchor, taskIds) => showMenu(anchor, priorityMenuItems(taskIds));
 
-function moveToCategoryMenuItems(task) {
-  const otherCategories = state.categories.filter((category) => category.id !== task.categoryId);
+function moveToCategoryMenuItems(taskIds) {
+  const currentCategoryId = getTask(taskIds[0]).categoryId;
+  const otherCategories = state.categories.filter((category) => category.id !== currentCategoryId);
   if (!otherCategories.length) return [];
   return [
     { separator: true },
     { label: 'Move to', header: true },
-    ...otherCategories.map((category) => ({ icon: category.icon, label: category.name, onClick: () => moveTaskToCategory(task.id, category.id) })),
+    ...otherCategories.map((category) => ({ icon: category.icon, label: category.name, onClick: () => moveTasksToCategory(taskIds, category.id) })),
   ];
 }
 
-export function showTaskMenu(taskId, anchor, { offerOpenDetails = true } = {}) {
-  const task = getTask(taskId);
+export function showTaskMenu(taskIds, anchor, { offerOpenDetails = true } = {}) {
   showMenu(anchor, [
-    ...(offerOpenDetails ? [{ icon: '📄', label: 'Open details', onClick: () => openDetail(taskId) }] : []),
+    ...(offerOpenDetails ? [{ icon: '📄', label: 'Open details', onClick: () => openDetail(taskIds[0]) }] : []),
     { label: 'Status', header: true },
-    ...statusMenuItems(task),
+    ...statusMenuItems(taskIds),
     { label: 'Priority', header: true },
-    ...priorityMenuItems(task),
+    ...priorityMenuItems(taskIds),
     { separator: true },
-    { icon: '📋', label: 'Duplicate', onClick: () => duplicateTask(taskId) },
-    ...moveToCategoryMenuItems(task),
+    { icon: '📋', label: 'Duplicate', onClick: () => duplicateTasks(taskIds) },
+    ...moveToCategoryMenuItems(taskIds),
     { separator: true },
-    { icon: '🗑️', label: 'Delete', danger: true, onClick: () => deleteTask(taskId) },
+    { icon: '🗑️', label: 'Delete', danger: true, onClick: () => deleteTasks(taskIds) },
   ]);
 }

@@ -21,6 +21,10 @@ body.open .detail-panel { opacity: 1; transform: none; }
   font-size: 20px; font-weight: 700; letter-spacing: -.015em; line-height: 1.3;
   padding: 2px 0; user-select: text;
 }
+.detail-panel:not(.bulk-selection) #detailSelectionCount,
+.detail-panel.bulk-selection #detailTitle,
+.detail-panel.bulk-selection #detailMoreButton,
+.detail-panel.bulk-selection .detail-scroll > :not(.properties) { display: none; }
 .detail-scroll { flex: 1; overflow-y: auto; padding: 0 20px 20px 22px; }
 .detail-description, .detail-notes { width: 100%; resize: none; overflow: hidden; line-height: 1.55; color: var(--text-secondary); user-select: text; font-size: 13.5px; }
 .detail-description { padding: 4px 0 10px; }
@@ -39,7 +43,7 @@ body.open .detail-panel { opacity: 1; transform: none; }
 .priority-high { background: var(--pink-background); color: var(--pink); }
 .priority-medium { background: var(--amber-background); color: var(--amber); }
 .priority-low { background: var(--blue-background); color: var(--blue); }
-.priority-none { background: var(--hover-background); color: var(--text-muted); }
+.priority-none, .mixed-values { background: var(--hover-background); color: var(--text-muted); }
 #detailPriority, #detailStatus { padding: 0; margin: 0; }
 #detailPriority:hover, #detailStatus:hover { background: none; }
 #detailPriority:hover .chip { transform: scale(1.05); }

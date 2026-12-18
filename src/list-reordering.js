@@ -1,15 +1,15 @@
 const DROP_MARK_CLASSES = ['drop-before', 'drop-after'];
 const isBefore = (items, first, second) => items.indexOf(first) < items.indexOf(second);
 
-export function orderAfterDrop(items, item, target) {
-  const itemsWithoutMoved = items.filter((other) => other !== item);
+export function orderAfterDrop(items, item, target, movedItems = [item]) {
+  const itemsWithoutMoved = items.filter((other) => !movedItems.includes(other));
   const targetIndex = itemsWithoutMoved.indexOf(target);
   const dropIndex = isBefore(items, item, target) ? targetIndex + 1 : targetIndex;
-  itemsWithoutMoved.splice(dropIndex, 0, item);
+  itemsWithoutMoved.splice(dropIndex, 0, ...items.filter((other) => movedItems.includes(other)));
   return itemsWithoutMoved;
 }
 
-function findItemToFollow(items, item, target) {
+export function findItemToFollow(items, item, target) {
   const reorderedItems = orderAfterDrop(items, item, target);
   return reorderedItems[reorderedItems.indexOf(item) - 1] ?? null;
 }
@@ -62,7 +62,7 @@ export function enableRowReordering({ list, rowSelector, getItems, findItem, can
     const dragged = draggedItem;
     const target = dropTarget;
     endDrag();
-    onReorder(dragged, findItemToFollow(getItems(), dragged, target));
+    onReorder(dragged, target);
   });
   return { getDraggedItem: () => draggedItem, endDrag };
 }
